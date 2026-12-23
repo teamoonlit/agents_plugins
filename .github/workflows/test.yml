@@ -19,8 +19,13 @@ jobs:
           node-version: '24.22.3'
       - name: Install DSH test host
         run: npm install --global --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.4
-      - name: Run tests
+      - uses: pnpm/action-setup@v4
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run DSH tests
         run: |
           DSH_INSTALL_DIR="$(npm root -g)/@deepseek-ai/dsh" \
             node --import ./packages/dsh-compact-lite/test/register-hooks.mjs \
             --test 'packages/dsh-compact-lite/test/*.test.mjs'
+      - name: Run OpenCode plugin tests
+        run: pnpm --filter opencode-compact-lite test

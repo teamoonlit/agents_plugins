@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "compact-lite"
+name = "Compact Lite"
+version = "0.1.0"
+contract = "1.22"
+description = "Configure threshold, idle and model-requested native context compaction for OpenCode"
+entry = "init.js"
+capabilities = ["server-rpc"]

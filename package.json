@@ -1,8 +1,8 @@
 {
-  "name": "dsh-compact-lite-workspace",
+  "name": "compact-lite-plugins",
   "version": "0.0.0",
   "private": true,
-  "description": "Workspace for dsh-compact-lite and related DSH plugins.",
+  "description": "Workspace for compact-lite plugins (DSH and OpenCode).",
   "license": "MIT",
   "repository": {
     "type": "git",

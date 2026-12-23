@@ -1,0 +1,32 @@
+{
+  "name": "opencode-compact-lite",
+  "version": "0.1.0",
+  "description": "Threshold, idle and model-requested native context compaction for OpenCode, with a desktop settings page.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/teamoonlit/agents_plugins.git",
+    "directory": "packages/opencode-compact-lite"
+  },
+  "bugs": {
+    "url": "https://github.com/teamoonlit/agents_plugins/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./rpc": "./src/rpc.js",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "src",
+    "gui",
+    "README.md",
+    "REQUIREMENTS.md"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "^2.6.6"
+  }
+}
