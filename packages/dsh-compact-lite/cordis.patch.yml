@@ -1,0 +1,16 @@
+# dsh-compact-lite bundle row. Install the bundle through the plugin manager;
+# override these values in the profile patch layer as needed. The browser half
+# registers the bundle settings page under dsh-compact-lite.
+- insert:
+    - id: compact-lite
+      name: dsh-compact-lite
+      config:
+        preStepEnabled: true
+        thresholdRatio: 0.7
+        retainRatio: 0.16
+        idleEnabled: true
+        idleThresholdRatio: 0.7
+        idleDelayMinutes: 1
+        idleMaxAgeMinutes: 1440
+        compactTool: true
+        pendingDelayMs: 0

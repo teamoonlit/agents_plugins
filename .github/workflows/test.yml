@@ -1,0 +1,26 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Install DSH test host
+        run: npm install --global --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.4
+      - name: Run tests
+        run: |
+          DSH_INSTALL_DIR="$(npm root -g)/@deepseek-ai/dsh" \
+            node --import ./packages/dsh-compact-lite/test/register-hooks.mjs \
+            --test 'packages/dsh-compact-lite/test/*.test.mjs'

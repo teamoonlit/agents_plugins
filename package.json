@@ -1,0 +1,15 @@
+{
+  "name": "dsh-compact-lite-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Workspace for dsh-compact-lite and related DSH plugins.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/teamoonlit/agents_plugins.git"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "test": "pnpm -r --if-present test"
+  }
+}

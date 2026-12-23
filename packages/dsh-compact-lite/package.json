@@ -1,0 +1,52 @@
+{
+  "name": "dsh-compact-lite",
+  "version": "0.2.2",
+  "description": "Earlier, idle, and model-requested context compaction for DeepSeek Harness sessions.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/teamoonlit/agents_plugins.git",
+    "directory": "packages/dsh-compact-lite"
+  },
+  "bugs": {
+    "url": "https://github.com/teamoonlit/agents_plugins/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --import ./test/register-hooks.mjs --test 'test/*.test.mjs'"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "REQUIREMENTS.md"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-compaction": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.4",
+    "@deepseek-ai/schemastery": "^3.20.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  }
+}

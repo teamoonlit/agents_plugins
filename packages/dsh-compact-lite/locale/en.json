@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Compact lite",
+    "description": "Compacts long sessions earlier before a model request, while idle, or when the model calls compact_context; each compaction sends one extra summarization request."
+  }
+}
