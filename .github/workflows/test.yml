@@ -29,3 +29,5 @@ jobs:
             --test 'packages/dsh-compact-lite/test/*.test.mjs'
       - name: Run OpenCode plugin tests
         run: pnpm --filter opencode-compact-lite test
+      - name: Run opencode-ds-search tests
+        run: pnpm --filter opencode-ds-search test
