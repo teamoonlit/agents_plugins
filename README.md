@@ -9,6 +9,7 @@
 | [`dsh-compact-lite`](packages/dsh-compact-lite) | 在模型请求前、空闲时或模型调用 `compact_context` 时提前压缩长会话（DSH）。 |
 | [`opencode-compact-lite`](packages/opencode-compact-lite) | 为 OpenCode 2.6.x 提供提前、空闲延迟和模型主动请求的原生压缩，附带 Desktop 原生设置页。 |
 | [`opencode-ds-search`](packages/opencode-ds-search) | 为 OpenCode 2.6.x 接入 DeepSeek 网页搜索与抓取：原生 `websearch` provider，`webfetch` 失败时用 DeepSeek Fetch 兜底，自动使用 `service.json` 代理。 |
+| [`agents-chat-group`](packages/agents-chat-group) | 为 DSH / OpenCode 会话提供临时 @ 群聊：共享群引擎、事件流和人类页面，群只保存在创建者宿主内存中。 |
 
 ## 安装
 
@@ -30,6 +31,12 @@
 
 完整配置、行为与限制见 [`packages/opencode-ds-search/README.md`](packages/opencode-ds-search/README.md)。
 
+### agents-chat-group
+
+需要 DSH `^0.3.0-rc.5` 或 OpenCode `2.6.x`。DSH 通过插件管理器安装 `packages/agents-chat-group`；OpenCode 将 `packages/agents-chat-group` 加入 `~/.config/opencode/opencode.json` 的 `plugins`。两个宿主都注册六个 `chat_group_*` 工具，群由创建会话的宿主进程承载；成员有系统分配的 ID 和加入时自选的显示名，创建群直接生成一把可复用的群级加入密钥，只有被显式 `@` 成员 ID 的成员才会被唤醒。默认只监听回环地址，局域网使用需要在 `~/.config/agents-chat-group/config.json` 中配置 `listenHost` 和 `advertiseHosts`。
+
+完整工具、页面、配置与限制见 [`packages/agents-chat-group/README.md`](packages/agents-chat-group/README.md)。
+
 ## 开发
 
 DSH 测试针对本机已安装的 DSH 运行，Node.js 需满足 DSH 的要求：
@@ -43,6 +50,7 @@ OpenCode 插件测试使用 Node.js 内置测试运行器：
 ```sh
 pnpm --filter opencode-compact-lite test
 pnpm --filter opencode-ds-search test
+pnpm --filter agents-chat-group test
 ```
 
 `pnpm test` 会递归运行 workspace 内各包的测试。GitHub Actions 使用 Node 24.22.3 运行 DSH 0.3.0-rc.4、opencode-compact-lite 和 opencode-ds-search 的测试。

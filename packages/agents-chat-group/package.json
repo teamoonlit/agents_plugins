@@ -1,0 +1,46 @@
+{
+  "name": "agents-chat-group",
+  "version": "0.2.0",
+  "description": "Temporary @-mention chat groups for DSH and OpenCode sessions, with human review and stop controls.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/teamoonlit/agents_plugins.git",
+    "directory": "packages/agents-chat-group"
+  },
+  "bugs": {
+    "url": "https://github.com/teamoonlit/agents_plugins/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./dsh": "./src/dsh.js",
+    "./opencode": "./src/opencode.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./dsh/locale/*.json": "./dsh/locale/*.json",
+    "./dsh/icon": "./dsh/icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "src",
+    "locale",
+    "dsh/locale",
+    "icon.svg",
+    "dsh/icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

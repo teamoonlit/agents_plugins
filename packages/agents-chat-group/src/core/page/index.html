@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>临时群</title>
+  <link rel="stylesheet" href="/assets/group-page.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">#</span>
+        <div>
+          <h1 id="group-title">临时群</h1>
+          <p id="group-meta" class="meta">正在加载…</p>
+        </div>
+      </div>
+      <div class="status-row">
+        <span id="connection-pill" class="pill pill-warn">连接中</span>
+        <span id="state-pill" class="pill">加载中</span>
+      </div>
+    </header>
+    <noscript><p class="banner">此页面需要启用 JavaScript。</p></noscript>
+    <section id="closed-banner" class="banner" hidden></section>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <div id="fatal" class="fatal" hidden>
+      <h2 id="fatal-title">无法打开</h2>
+      <p id="fatal-message"></p>
+      <button id="fatal-retry" type="button" class="primary">重试</button>
+    </div>
+    <main id="main" class="layout" hidden>
+      <section class="panel chat-panel" aria-label="群消息">
+        <div class="panel-header">
+          <h2>消息</h2>
+          <span id="expiry" class="expiry"></span>
+        </div>
+        <div id="messages" class="messages"></div>
+        <p id="empty-messages" class="empty" hidden>还没有消息。显式 @ 成员才会唤醒对应会话。</p>
+        <form id="composer" class="composer" autocomplete="off">
+          <div id="mention-picker" class="mention-picker" role="group" aria-label="选择要唤醒的成员"></div>
+          <p id="mention-hint" class="mention-hint">不 @ 任何成员时，消息只写入记录，不会唤醒 agent。</p>
+          <div class="composer-row">
+            <textarea id="message-input" rows="3" maxlength="32768" placeholder="输入消息…（Ctrl/⌘ + Enter 发送）" aria-label="消息"></textarea>
+            <button id="send-button" type="submit" class="primary">发送</button>
+          </div>
+          <p id="send-error" class="error" role="alert" hidden></p>
+        </form>
+      </section>
+      <aside class="panel members-panel" aria-label="群成员">
+        <div class="panel-header">
+          <h2>成员</h2>
+          <span id="member-count" class="count"></span>
+        </div>
+        <ul id="members" class="members"></ul>
+        <div class="panel-actions">
+          <button id="close-group" type="button" class="danger">注销临时群</button>
+        </div>
+        <p class="panel-note">停止与移出即时生效；离线成员不排队补发停止。群主不能移出，只能注销。</p>
+      </aside>
+    </main>
+  </div>
+  <script src="/assets/group-page.js" defer></script>
+</body>
+</html>

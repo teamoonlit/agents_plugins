@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Chat groups",
+    "description": "Temporary @-mention chat groups for DSH sessions, with six chat_group_* tools, a human message page for stop, remove, and close, and one shared group engine also used by the OpenCode adapter. Each member has a system-assigned id and a chosen display name. A group has one reusable join key, a session joins one group at a time, members wake only when their id is mentioned, and groups end on close or after 72 hours idle. Groups are in-memory and use plain HTTP; no system prompt is added."
+  }
+}

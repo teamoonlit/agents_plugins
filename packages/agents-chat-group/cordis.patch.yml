@@ -1,0 +1,8 @@
+# agents-chat-group bundle row. Runtime configuration is read from
+# ~/.config/agents-chat-group/config.json by default; set
+# AGENTS_CHAT_GROUP_CONFIG or the configPath row option to use another file.
+# It listens on loopback by default. For remote members and page access, set
+# listenHost and advertiseHosts to explicit internal addresses.
+- insert:
+    - id: agents-chat-group
+      name: agents-chat-group/dsh
