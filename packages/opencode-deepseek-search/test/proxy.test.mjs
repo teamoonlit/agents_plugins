@@ -20,7 +20,7 @@ const enoent = () => {
 }
 
 function tempHome(t) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "ds-search-proxy-"))
+  const dir = mkdtempSync(path.join(os.tmpdir(), "deepseek-search-proxy-"))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   return dir
 }

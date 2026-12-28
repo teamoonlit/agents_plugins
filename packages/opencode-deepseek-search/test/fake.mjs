@@ -1,5 +1,5 @@
 /**
- * Minimal in-memory OpenCode plugin context for testing opencode-ds-search.
+ * Minimal in-memory OpenCode plugin context for testing opencode-deepseek-search.
  */
 
 export function createToolDomain(initialTools = [], { lazy = false } = {}) {

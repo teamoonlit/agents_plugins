@@ -1,12 +1,12 @@
 {
-  "name": "opencode-ds-search",
+  "name": "opencode-deepseek-search",
   "version": "0.1.0",
   "description": "DeepSeek Search and Fetch integration for OpenCode: a native websearch provider and a webfetch fallback.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/teamoonlit/agents_plugins.git",
-    "directory": "packages/opencode-ds-search"
+    "directory": "packages/opencode-deepseek-search"
   },
   "bugs": {
     "url": "https://github.com/teamoonlit/agents_plugins/issues"

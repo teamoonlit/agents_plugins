@@ -1,5 +1,5 @@
 /**
- * opencode-ds-search — server part.
+ * opencode-deepseek-search — server part.
  *
  * Adapts DeepSeek's Search and Fetch tool APIs to OpenCode 2.6.x:
  *   - registers a native `websearch` provider with id `deepseek`
@@ -27,12 +27,12 @@ const PROVIDER_NAME = "DeepSeek"
 const WEBFETCH_TOOL = "webfetch"
 
 function warn(message, error) {
-  if (error === undefined) console.warn(`[ds-search] ${message}`)
-  else console.warn(`[ds-search] ${message}: ${error instanceof Error ? error.message : String(error)}`)
+  if (error === undefined) console.warn(`[deepseek-search] ${message}`)
+  else console.warn(`[deepseek-search] ${message}: ${error instanceof Error ? error.message : String(error)}`)
 }
 
 export default Plugin.define({
-  id: "ds-search",
+  id: "deepseek-search",
 
   async setup(ctx) {
     let options

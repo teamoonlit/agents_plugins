@@ -1,5 +1,5 @@
 /**
- * DeepSeek Search and Fetch API client used by opencode-ds-search.
+ * DeepSeek Search and Fetch API client used by opencode-deepseek-search.
  */
 
 import {

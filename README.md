@@ -8,7 +8,7 @@
 | --- | --- |
 | [`dsh-compact-lite`](packages/dsh-compact-lite) | 在模型请求前、空闲时或模型调用 `compact_context` 时提前压缩长会话（DSH）。 |
 | [`opencode-compact-lite`](packages/opencode-compact-lite) | 为 OpenCode 2.6.x 提供提前、空闲延迟和模型主动请求的原生压缩，附带 Desktop 原生设置页。 |
-| [`opencode-ds-search`](packages/opencode-ds-search) | 为 OpenCode 2.6.x 接入 DeepSeek 网页搜索与抓取：原生 `websearch` provider，`webfetch` 失败时用 DeepSeek Fetch 兜底，自动使用 `service.json` 代理。 |
+| [`opencode-deepseek-search`](packages/opencode-deepseek-search) | 为 OpenCode 2.6.x 接入 DeepSeek 网页搜索与抓取：原生 `websearch` provider，`webfetch` 失败时用 DeepSeek Fetch 兜底，自动使用 `service.json` 代理。 |
 | [`agents-chat-group`](packages/agents-chat-group) | 为 DSH / OpenCode 会话提供临时 @ 群聊：共享群引擎、事件流和人类页面，群只保存在创建者宿主内存中。 |
 
 ## 安装
@@ -25,11 +25,11 @@
 
 完整设置、行为与限制见 [`packages/opencode-compact-lite/README.md`](packages/opencode-compact-lite/README.md)。
 
-### opencode-ds-search
+### opencode-deepseek-search
 
-需要 OpenCode `2.6.x`。将 `packages/opencode-ds-search` 加入 OpenCode 配置的 `plugins`，或使用 `opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/opencode-ds-search"` 安装。使用 DeepSeek API Key（`DEEPSEEK_API_KEY` 或已连接的 `deepseek` 凭据），默认选中 DeepSeek 搜索；`webfetch` 优先原生抓取，失败时调用一次 DeepSeek Fetch；自动使用 OpenCode `service.json` 中的代理配置。
+需要 OpenCode `2.6.x`。将 `packages/opencode-deepseek-search` 加入 OpenCode 配置的 `plugins`，或使用 `opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/opencode-deepseek-search"` 安装。使用 DeepSeek API Key（`DEEPSEEK_API_KEY` 或已连接的 `deepseek` 凭据），默认选中 DeepSeek 搜索；`webfetch` 优先原生抓取，失败时调用一次 DeepSeek Fetch；自动使用 OpenCode `service.json` 中的代理配置。
 
-完整配置、行为与限制见 [`packages/opencode-ds-search/README.md`](packages/opencode-ds-search/README.md)。
+完整配置、行为与限制见 [`packages/opencode-deepseek-search/README.md`](packages/opencode-deepseek-search/README.md)。
 
 ### agents-chat-group
 
@@ -49,11 +49,11 @@ OpenCode 插件测试使用 Node.js 内置测试运行器：
 
 ```sh
 pnpm --filter opencode-compact-lite test
-pnpm --filter opencode-ds-search test
+pnpm --filter opencode-deepseek-search test
 pnpm --filter agents-chat-group test
 ```
 
-`pnpm test` 会递归运行 workspace 内各包的测试。GitHub Actions 使用 Node 24.22.3 运行 DSH 0.3.0-rc.4、opencode-compact-lite 和 opencode-ds-search 的测试。
+`pnpm test` 会递归运行 workspace 内各包的测试。GitHub Actions 使用 Node 24.22.3 运行 DSH 0.3.0-rc.4、opencode-compact-lite 和 opencode-deepseek-search 的测试。
 
 ## 许可
 

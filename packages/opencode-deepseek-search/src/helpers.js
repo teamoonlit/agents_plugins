@@ -1,5 +1,5 @@
 /**
- * Pure helpers for opencode-ds-search.
+ * Pure helpers for opencode-deepseek-search.
  *
  * No OpenCode runtime imports live here so configuration validation, result
  * mapping and failure classification can be unit tested with plain Node.js.

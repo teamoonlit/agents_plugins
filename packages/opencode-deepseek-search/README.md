@@ -1,4 +1,4 @@
-# opencode-ds-search
+# opencode-deepseek-search
 
 为 OpenCode 2.6.x 接入 DeepSeek 的网页搜索与网页抓取 API：
 
@@ -15,14 +15,14 @@
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["./packages/opencode-ds-search"]
+  "plugins": ["./packages/opencode-deepseek-search"]
 }
 ```
 
 或者从仓库安装：
 
 ```sh
-opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/opencode-ds-search"
+opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/opencode-deepseek-search"
 ```
 
 插件加载后默认将 DeepSeek 设为 `websearch` 的当前 provider，无需手动选择；用户显式配置 `websearch.provider` 时仍以用户配置为准：
@@ -56,7 +56,7 @@ opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/openco
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "./packages/opencode-ds-search",
+      "package": "./packages/opencode-deepseek-search",
       "options": {
         "baseURL": "https://api.deepseek.com",
         "useAsDefault": true,
@@ -164,7 +164,7 @@ opencode service set env NO_PROXY localhost,127.0.0.1
 
 ```sh
 pnpm install
-pnpm --filter opencode-ds-search test
+pnpm --filter opencode-deepseek-search test
 ```
 
 或在本目录：

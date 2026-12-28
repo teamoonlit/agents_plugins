@@ -31,7 +31,7 @@ function response(status, body) {
  * stubbed global fetch, fake OpenCode context), run plugin.setup, then clean up.
  */
 async function withHarness(spec, fn) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "ds-search-test-"))
+  const dir = mkdtempSync(path.join(os.tmpdir(), "deepseek-search-test-"))
   const savedEnv = new Map()
   const envKeys = new Set([
     ...PROXY_KEYS,

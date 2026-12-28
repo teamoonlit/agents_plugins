@@ -1,5 +1,5 @@
 /**
- * Automatic proxy selection for requests made by opencode-ds-search.
+ * Automatic proxy selection for requests made by opencode-deepseek-search.
  *
  * OpenCode stores its background service configuration in
  * `$XDG_CONFIG_HOME/opencode/service.json` (usually
