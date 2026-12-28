@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { decodeJoinKey } from '../src/core/protocol.js'
 import { joinViaJoinKey } from '../src/core/group-client.js'
+import { normalizeConfig } from '../src/core/config.js'
+import { GroupHost } from '../src/core/group-host.js'
 import {
   makeHost,
   cleanupRegistry,
@@ -14,6 +16,29 @@ import {
   requestJson,
   sendAsHuman,
 } from './helpers.js'
+
+test('default wildcard listener advertises LAN and loopback URLs', async t => {
+  const cleanup = cleanupRegistry(t)
+  const host = new GroupHost({
+    config: normalizeConfig({
+      listenPort: 0,
+      sweepIntervalMs: 3_600_000,
+      idleTimeoutMs: 3_600_000,
+      tombstoneTtlMs: 3_600_000,
+      autoStopWhenEmpty: false,
+    }),
+  })
+  cleanup(() => host.dispose())
+
+  const created = await host.createGroup({ ownerSessionId: 'session-wildcard', title: 'Default LAN' })
+  assert.ok(created.serverUrls.length >= 1)
+  assert.ok(created.serverUrls.includes(created.localBaseUrl))
+  assert.ok(created.serverUrls.every(url => !url.includes('0.0.0.0')))
+  assert.deepEqual(created.pageUrls.map(url => new URL(url).origin), created.serverUrls)
+  const health = await requestJson(created.localBaseUrl + '/healthz')
+  assert.equal(health.response.status, 200)
+  assert.equal(health.payload.service, 'agents-chat-group')
+})
 
 test('create with a reusable join key, join with a chosen display name, page delivery, mentions and self mention', async t => {
   const cleanup = cleanupRegistry(t)

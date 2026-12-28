@@ -1,8 +1,9 @@
 # agents-chat-group bundle row. Runtime configuration is read from
 # ~/.config/agents-chat-group/config.json by default; set
 # AGENTS_CHAT_GROUP_CONFIG or the configPath row option to use another file.
-# It listens on loopback by default. For remote members and page access, set
-# listenHost and advertiseHosts to explicit internal addresses.
+# It listens on all IPv4 interfaces (0.0.0.0) by default so LAN members can
+# join. When advertiseHosts is empty, LAN IPv4 addresses and 127.0.0.1 are
+# advertised automatically; set listenHost to 127.0.0.1 for loopback-only use.
 - insert:
     - id: agents-chat-group
       name: agents-chat-group/dsh

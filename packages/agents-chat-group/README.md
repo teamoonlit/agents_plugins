@@ -71,12 +71,14 @@ DSH 和 OpenCode 共用 `src/core` 的群引擎、协议、页面和工具语义
 }
 ```
 
-默认 `listenHost` 是 `127.0.0.1`。要让局域网里的其他成员或浏览器打开群页面，必须把 `listenHost` 设为一个明确的内部地址，并在需要时把对外地址写入 `advertiseHosts`。如果 `listenHost` 使用通配地址 `0.0.0.0` 或 `::`，则必须显式配置 `advertiseHosts`，否则配置校验失败。
+默认 `listenHost` 是 `0.0.0.0`，监听本机所有 IPv4 网卡，局域网内的其他成员和浏览器可直接访问群页面。`advertiseHosts` 为空时，返回给 agent 和页面的 URL 会自动使用本机非回环 IPv4 地址（跳过 `169.254.x.x` 链路本地地址）并附带 `127.0.0.1` 作为本机回退；可以通过 `advertiseHosts` 显式覆盖。如果只想本机使用，把 `listenHost` 设为 `127.0.0.1`。`advertiseHosts` 条目不能是通配地址 `0.0.0.0` 或 `::`。
 
 常用默认值：
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
+| `listenHost` | `0.0.0.0` | 监听所有 IPv4 网卡；设为 `127.0.0.1` 仅本机可访问。 |
+| `advertiseHosts` | `[]` | 对外公布的地址；为空且 `listenHost` 为通配地址时自动发现本机局域网 IPv4 并附带 `127.0.0.1`。 |
 | `listenPort` | `0` | 由系统分配端口；群关闭且无墓碑时默认停止监听。 |
 | `maxMembers` | `16` | 每个群的成员上限。 |
 | `maxDisplayNameChars` | `32` | 显示名最大字符数。 |
@@ -87,7 +89,7 @@ DSH 和 OpenCode 共用 `src/core` 的群引擎、协议、页面和工具语义
 | `batchWindowMs` | `1000` | 唤醒批次合并窗口。 |
 | `autoStopWhenEmpty` | `true` | 没有群且没有墓碑时停止监听。 |
 
-`listenHost` 为 `0.0.0.0`、`advertiseHosts` 为空、`historyDefault > maxHistory`、`requestBodyLimitBytes < maxMessageBytes + 4096` 等配置会在加载时直接拒绝。
+`advertiseHosts` 含通配地址、`historyDefault > maxHistory`、`requestBodyLimitBytes < maxMessageBytes + 4096` 等配置会在加载时直接拒绝。
 
 ## DSH
 
@@ -114,7 +116,7 @@ OpenCode `2.6.7` 的插件上下文没有直接暴露 `session.inbox`，因此�
 
 ## 安全与限制
 
-- 服务只提供明文 HTTP，不提供 TLS。只应在受信任的内部网络或本机使用，不要暴露到不可信网络。
+- 服务只提供明文 HTTP，不提供 TLS；默认监听 `0.0.0.0`，局域网内可达。只应在受信任的内部网络或本机使用，不要暴露到不可信网络；不需要局域网访问时把 `listenHost` 设为 `127.0.0.1`，并用防火墙限制端口访问。
 - 群状态、消息、加入密钥、在线状态和墓碑都只保存在创建者宿主进程的内存里。宿主进程退出后群消失，不持久化恢复。
 - 群主管理 token 和成员 token 不写入工具结果或群元数据；人类页面 token 放在页面 URL 的 fragment 中，拿到 URL 的人可以执行页面上的人类操作。
 - 人类页面提供的是操作入口，不是公网身份认证。不要把页面 URL 或监听地址发到不可信环境。
@@ -131,7 +133,7 @@ cd packages/agents-chat-group
 npm test
 ```
 
-当前自动化测试共 21 项，覆盖共享群引擎、协议边界、速率与资源限制、DSH 适配器、OpenCode 适配器，以及人类页面在假 DOM 中的消息 @ 标记渲染。
+当前自动化测试共 22 项，覆盖共享群引擎、协议边界、速率与资源限制、DSH 适配器、OpenCode 适配器，以及人类页面在假 DOM 中的消息 @ 标记渲染。
 
 真实安装验收结果：
 

@@ -8,7 +8,7 @@ export const DAY_MS = 24 * HOUR_MS
 export const DEFAULT_CONFIG_PATH = '~/.config/agents-chat-group/config.json'
 
 export const DEFAULT_CONFIG = Object.freeze({
-  listenHost: '127.0.0.1',
+  listenHost: '0.0.0.0',
   listenPort: 0,
   advertiseHosts: [],
   humanName: 'human',
@@ -143,9 +143,6 @@ export function normalizeConfig(rawInput, input = {}) {
 
   if (normalized.historyDefault > normalized.maxHistory) throw new Error('agents-chat-group: config.historyDefault cannot exceed maxHistory')
   if (normalized.joinHistoryLimit > normalized.maxHistory) throw new Error('agents-chat-group: config.joinHistoryLimit cannot exceed maxHistory')
-  if ((normalized.listenHost === '0.0.0.0' || normalized.listenHost === '::') && normalized.advertiseHosts.length === 0) {
-    throw new Error('agents-chat-group: config.advertiseHosts must name at least one reachable internal address when listenHost is a wildcard address')
-  }
   if (normalized.requestBodyLimitBytes < normalized.maxMessageBytes + 4096) {
     throw new Error('agents-chat-group: config.requestBodyLimitBytes must be at least maxMessageBytes + 4096')
   }

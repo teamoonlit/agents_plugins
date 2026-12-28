@@ -7,6 +7,7 @@ import path from 'node:path'
 import { decodeJoinKey, encodeJoinKey } from '../src/core/protocol.js'
 import { joinViaJoinKey } from '../src/core/group-client.js'
 import { normalizeConfig, loadConfig } from '../src/core/config.js'
+import { discoverAdvertiseHosts } from '../src/core/group-host.js'
 import {
   makeHost,
   cleanupRegistry,
@@ -18,15 +19,27 @@ import {
   requestJson,
 } from './helpers.js'
 
-test('safe loopback default, explicit advertise hosts for wildcard binding, and config file loading', async t => {
+test('LAN wildcard default, explicit advertise hosts, auto-discovery, and config file loading', async t => {
   const defaults = normalizeConfig({})
-  assert.equal(defaults.listenHost, '127.0.0.1')
+  assert.equal(defaults.listenHost, '0.0.0.0')
   assert.equal(defaults.listenPort, 0)
   assert.deepEqual(defaults.advertiseHosts, [])
   assert.equal(defaults.maxMembers, 16)
   assert.equal(defaults.maxDisplayNameChars, 32)
   assert.equal(defaults.maxMessageBytes, 32768)
-  assert.throws(() => normalizeConfig({ listenHost: '0.0.0.0' }), /advertiseHosts/)
+  assert.deepEqual(discoverAdvertiseHosts({
+    lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }],
+    eth0: [
+      { address: '192.168.1.20', family: 'IPv4', internal: false },
+      { address: 'fe80::1', family: 'IPv6', internal: false },
+      { address: '169.254.3.4', family: 'IPv4', internal: false },
+    ],
+    wlan0: [{ address: '10.0.0.5', family: 4, internal: false }],
+    dup: [{ address: '192.168.1.20', family: 'IPv4', internal: false }],
+  }), ['192.168.1.20', '10.0.0.5', '127.0.0.1'])
+  assert.deepEqual(discoverAdvertiseHosts({
+    lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }],
+  }), ['127.0.0.1'])
   const wildcard = normalizeConfig({ listenHost: '0.0.0.0', advertiseHosts: ['192.168.1.20'] })
   assert.deepEqual(wildcard.advertiseHosts, ['192.168.1.20'])
 
@@ -37,10 +50,11 @@ test('safe loopback default, explicit advertise hosts for wildcard binding, and 
   const loaded = await loadConfig({ configPath })
   assert.equal(loaded.loadedFromFile, true)
   assert.equal(loaded.sseHeartbeatMs, 1234)
+  assert.equal(loaded.listenHost, '0.0.0.0')
   assert.deepEqual(loaded.advertiseHosts, ['10.1.2.3'])
   const missing = await loadConfig({ configPath: path.join(directory, 'missing.json') })
   assert.equal(missing.loadedFromFile, false)
-  assert.equal(missing.listenHost, '127.0.0.1')
+  assert.equal(missing.listenHost, '0.0.0.0')
 })
 
 test('join keys stay reusable, display names are validated and unique, and member caps apply', async t => {

@@ -1,4 +1,5 @@
 import http from 'node:http'
+import os from 'node:os'
 import { readFileSync } from 'node:fs'
 import { normalizeConfig, HOUR_MS } from './config.js'
 import {
@@ -61,6 +62,27 @@ function takeToken(bucket, capacity, refillPerMs, now) {
 
 function isWildcardHost(host) {
   return host === '0.0.0.0' || host === '::'
+}
+
+function isIPv4Address(value) {
+  const parts = String(value).split('.')
+  if (parts.length !== 4) return false
+  return parts.every(part => /^\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255)
+}
+
+export function discoverAdvertiseHosts(interfaces = os.networkInterfaces()) {
+  const hosts = []
+  for (const entries of Object.values(interfaces || {})) {
+    for (const entry of entries || []) {
+      if (!entry || entry.internal) continue
+      const family = typeof entry.family === 'string' ? entry.family : (entry.family === 4 ? 'IPv4' : '')
+      if (family !== 'IPv4') continue
+      const address = String(entry.address || '')
+      if (!isIPv4Address(address) || address === '0.0.0.0' || address.startsWith('169.254.')) continue
+      if (!hosts.includes(address)) hosts.push(address)
+    }
+  }
+  return [...hosts.slice(0, 15), '127.0.0.1']
 }
 
 function methodNotAllowed(allowed) {
@@ -178,7 +200,7 @@ export class GroupHost {
       return this.config.advertiseHosts.map(host => formatBaseUrl(host, port))
     }
     if (isWildcardHost(this.config.listenHost)) {
-      throw groupError('advertise_hosts_required', 'advertiseHosts must be configured when listenHost is a wildcard address', 500)
+      return discoverAdvertiseHosts().map(host => formatBaseUrl(host, port))
     }
     return [formatBaseUrl(this.config.listenHost, port)]
   }
