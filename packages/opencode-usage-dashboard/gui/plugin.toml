@@ -1,0 +1,7 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "usage-dashboard"
+name = "Usage Dashboard"
+version = "0.1.0"
+contract = "1.23"
+entry = "init.ts"
+description = "Inspect OpenCode session token usage, generation speed, cache hit rate, and estimated cost."

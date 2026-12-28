@@ -1,0 +1,34 @@
+{
+  "name": "opencode-usage-dashboard",
+  "version": "0.1.0",
+  "description": "OpenCode Desktop usage dashboard panel with token, speed, latency, cache hit, cost, and MCP status views.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/teamoonlit/agents_plugins.git",
+    "directory": "packages/opencode-usage-dashboard"
+  },
+  "bugs": {
+    "url": "https://github.com/teamoonlit/agents_plugins/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc --noEmit -p gui/tsconfig.json"
+  },
+  "exports": {
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "gui",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "^2.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}

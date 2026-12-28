@@ -31,3 +31,7 @@ jobs:
         run: pnpm --filter opencode-compact-lite test
       - name: Run opencode-deepseek-search tests
         run: pnpm --filter opencode-deepseek-search test
+      - name: Typecheck opencode-usage-dashboard
+        run: pnpm --filter opencode-usage-dashboard typecheck
+      - name: Run opencode-usage-dashboard tests
+        run: pnpm --filter opencode-usage-dashboard test
