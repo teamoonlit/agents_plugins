@@ -266,7 +266,7 @@ module.exports = plugin.defineWindow((ctx) => {
     changed.Fire();
   }
 
-  function openSettingsFromSidebar() {
+  function openCompactLite() {
     if (Sessions.Routed()) {
       Layout.TogglePanel(PANEL_ID);
     } else {
@@ -611,33 +611,13 @@ module.exports = plugin.defineWindow((ctx) => {
     render: (view) => renderPage(view, { memoKey: "panel", panel: true }),
   });
 
-  // Left sidebar entry: toggles the side panel in a session, otherwise opens
-  // the native Settings page.
-  ctx.AddSlot({
-    id: "sidebar-entry",
-    at: "sidebar.footer",
-    render: (view) =>
-      ui.row(
-        {
-          key: "compact-lite-sidebar-entry",
-          role: "button",
-          label: "Compact Lite",
-          w: "full",
-          h: 32,
-          px: 8,
-          gap: 8,
-          align: "center",
-          radius: 4,
-          hover: "surface-hover",
-          press: "surface-press",
-          hoverTransition: "instant",
-          onPress: view.Handler(() => openSettingsFromSidebar()),
-        },
-        [
-          ui.icon("outline-sliders", { size: 16, color: "icon-weak" }),
-          ui.text("Compact Lite", { size: 13, color: "text-strong" }),
-        ],
-      ),
+  // Native titlebar pill (icon + short label), matching the Usage Dashboard
+  // entry. It toggles the side panel in a session, otherwise opens Settings.
+  ctx.AddTitlebarItem({
+    id: "titlebar-entry",
+    alwaysInTitlebar: true,
+    show: () => ({ label: "压缩", title: "打开 Compact Lite", icon: "outline-sliders" }),
+    run: () => openCompactLite(),
   });
 
   ctx.AddCommand({

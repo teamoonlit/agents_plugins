@@ -31,9 +31,9 @@ opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/openco
 
 ## 配置面板
 
-打开 **Settings → Compact Lite**，也可以从左侧边栏打开：
+打开 **Settings → Compact Lite**，也可以从窗口右上角标题栏入口打开：
 
-- 左侧边栏底部入口 **Compact Lite**：在会话中点击会切换会话侧边栏面板（右侧面板标签 **Compact Lite**）；在没有打开会话时点击则打开 Settings 设置页。
+- 标题栏右上角 **压缩** 按钮（图标 + 短标签，与用量看板 **用量** 入口使用同一原生标题栏样式，悬停提示 **打开 Compact Lite**）：在会话中点击会切换会话侧边栏面板（右侧面板标签 **Compact Lite**）；在没有打开会话时点击则打开 Settings 设置页。
 - 命令面板中的 **Compact Lite: 在侧边栏打开设置** 或斜杠命令 `/compact-lite-panel`：在会话侧边栏面板中打开。
 - 原设置页命令：**Compact Lite: 打开设置**，斜杠命令 `/compact-lite`。
 
@@ -115,7 +115,7 @@ node --test test/*.test.mjs
 
 - `test/helpers.test.mjs`：配置默认值、校验、时间换算、阈值与 5% 回差、占用率估算、会话忙碌与活跃窗口。
 - `test/plugin.test.mjs`：使用内存 fake plugin context 验证 RPC 配置读写与持久化、工具注册/移除、F1 两种时机与防重复、F2 延迟/阈值/旧会话不扫描/活跃窗口/取消计时/不循环、F3 两种模式/合并/满足清除/新消息取消/清理释放。
-- `test/gui.test.mjs`：使用 fake GUI 宿主验证设置页、侧边栏面板与左侧边栏入口注册；输入框直接读取宿主 `Editor` 并在修改后实时更新校验与按钮状态；非法输入标红且不提交；修改保持本地草稿直到保存；保存统一提交全部字段；服务端错误保留草稿；侧边栏入口按是否有会话切换面板或设置页。
+- `test/gui.test.mjs`：使用 fake GUI 宿主验证设置页、侧边栏面板与标题栏 **压缩** 入口注册；输入框直接读取宿主 `Editor` 并在修改后实时更新校验与按钮状态；非法输入标红且不提交；修改保持本地草稿直到保存；保存统一提交全部字段；服务端错误保留草稿；标题栏入口按是否有会话切换面板或设置页。
 
 实现文件：
 
@@ -124,7 +124,7 @@ packages/opencode-compact-lite/
 ├── package.json
 ├── gui/
 │   ├── plugin.toml      # Desktop GUI 插件清单（contract 1.22, capability server-rpc）
-│   └── init.js          # Settings → Compact Lite 页面、会话侧边栏面板、侧边栏入口与命令
+│   └── init.js          # Settings → Compact Lite 页面、会话侧边栏面板、标题栏入口与命令
 ├── src/
 │   ├── index.js         # server 插件：配置、hook、事件监听、定时器、工具、RPC
 │   ├── rpc.js           # RPC 契约：compact-lite.getConfig / updateConfig / changed
@@ -146,7 +146,7 @@ packages/opencode-compact-lite/
   - F3 开启后模型在真实对话中自主调用 `compact_context`；`afterTurn` 与 `betweenSteps` 两种模式均触发了 OpenCode 原生压缩。
   - `afterTurn`：会话执行成功结束后排队原生压缩，观察到 `session.compaction.started → delta → ended`，生成原生压缩摘要；压缩执行结束后未再循环触发。
   - `betweenSteps`：工具调用成功后立即将原生压缩加入队列，压缩在当前轮次下一步前执行（`session.compaction.started → ended`），随后模型继续完成回复。
-- 尚未完成的手工验证：在 Desktop 实际打开 **Settings → Compact Lite** 与侧边栏面板，检查输入框可正常输入、布局与按钮交互；以及使用真实长会话触发 F1/F2 压缩（涉及真实模型调用）。
+- 尚未完成的手工验证：在 Desktop 实际打开 **Settings → Compact Lite**、标题栏右上角 **压缩** 入口与侧边栏面板，检查入口显示、输入框可正常输入、布局与按钮交互；以及使用真实长会话触发 F1/F2 压缩（涉及真实模型调用）。
 
 ## 许可
 

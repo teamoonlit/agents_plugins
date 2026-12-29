@@ -107,7 +107,7 @@ function makeHarness(options = {}) {
   let routed = options.routed ?? null;
   let failNextUpdate = null;
   const editors = [];
-  const contributions = { pages: [], panels: [], slots: [], commands: [] };
+  const contributions = { pages: [], panels: [], slots: [], titlebarItems: [], commands: [] };
 
   const services = {
     Server: {
@@ -174,6 +174,10 @@ function makeHarness(options = {}) {
     },
     AddSlot(spec) {
       contributions.slots.push(spec);
+      return { Withdraw() {}, Refresh() {} };
+    },
+    AddTitlebarItem(spec) {
+      contributions.titlebarItems.push(spec);
       return { Withdraw() {}, Refresh() {} };
     },
     AddCommand(spec) {
@@ -246,7 +250,7 @@ function panelRenderer(harness) {
   };
 }
 
-test("GUI registers the native settings page, a side panel and a sidebar entry", async () => {
+test("GUI registers the native settings page, a side panel and a titlebar pill", async () => {
   const harness = makeHarness();
   await settle();
 
@@ -260,9 +264,12 @@ test("GUI registers the native settings page, a side panel and a sidebar entry",
   assert.equal(panel.title, "Compact Lite");
   assert.equal(typeof panel.render, "function");
 
-  const slot = harness.contributions.slots.find((item) => item.id === "sidebar-entry");
-  assert.ok(slot);
-  assert.equal(slot.at, "sidebar.footer");
+  assert.equal(harness.contributions.slots.length, 0);
+  const entry = harness.contributions.titlebarItems.find((item) => item.id === "titlebar-entry");
+  assert.ok(entry);
+  assert.equal(entry.alwaysInTitlebar, true);
+  assert.deepEqual(entry.show(), { label: "压缩", title: "打开 Compact Lite", icon: "outline-sliders" });
+  assert.equal(typeof entry.run, "function");
 
   const commandIds = harness.contributions.commands.map((item) => item.id).sort();
   assert.deepEqual(commandIds, ["open-panel", "open-settings"]);
@@ -392,19 +399,16 @@ test("server errors are shown and do not replace the local draft", async () => {
   assert.equal(byKey(tree, "compact-lite-save").props.disabled, false);
 });
 
-test("sidebar entry opens the side panel in a session and the settings page otherwise", async () => {
+test("titlebar entry opens the side panel in a session and the settings page otherwise", async () => {
   const harness = makeHarness();
   await settle();
-  const slot = harness.contributions.slots.find((item) => item.id === "sidebar-entry");
-  const view = makeView();
+  const entry = harness.contributions.titlebarItems.find((item) => item.id === "titlebar-entry");
 
   harness.setRouted({ id: "ses_test" });
-  let tree = slot.render(view, {});
-  clickButton(tree, "compact-lite-sidebar-entry");
+  entry.run();
   assert.deepEqual(harness.layoutCalls.at(-1), { type: "toggle-panel", args: ["settings"] });
 
   harness.setRouted(null);
-  tree = slot.render(view, {});
-  clickButton(tree, "compact-lite-sidebar-entry");
+  entry.run();
   assert.deepEqual(harness.layoutCalls.at(-1), { type: "open-settings", args: ["compact-lite"] });
 });

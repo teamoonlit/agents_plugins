@@ -29,7 +29,7 @@
 - F3 工具描述极简：`Request native context compaction.`；不添加任何上下文注入。
 - 面板交互：开关、下拉、输入框；不使用滑块；全部修改先进入本地草稿，由底部“保存”按钮统一校验和提交；“还原更改”丢弃草稿。文本输入框直接读取宿主 `Editor` 并以其 `Version()` 作为渲染 memo 版本，不在输入回调里主动触发重绘，保证可正常输入与编辑。
 - 面板标注说明：F1 尾部保留由原生配置决定，不提供无效控件。
-- 桌面入口：保留 Settings → Compact Lite 原生设置页；同时提供会话侧边栏面板（同一配置界面）和左侧边栏底部入口。左侧入口在会话中切换侧边栏面板，无会话时打开设置页；命令面板/slash 提供 `/compact-lite` 与 `/compact-lite-panel`。
+- 桌面入口：保留 Settings → Compact Lite 原生设置页；同时提供会话侧边栏面板（同一配置界面）和窗口右上角标题栏入口（图标 + 短标签“压缩”，与用量看板入口使用同一原生标题栏按钮样式）。标题栏入口在会话中切换侧边栏面板，无会话时打开设置页；命令面板/slash 提供 `/compact-lite` 与 `/compact-lite-panel`。
 
 ## 配置模型
 
@@ -72,7 +72,7 @@
 - F2 不循环：`session.compaction.started/ended/failed` 及终止事件后只对 `session.step.ended` 置位的“自上次压缩后有模型步骤”状态重新安排计时。
 - F3 工具：`ctx.tool.transform` 按 `config.selfTool.enabled` 动态注册；配置变化导致 selfTool 启用状态或模式变化时调用 `ctx.tool.reload()`。
 - RPC：`src/rpc.js` 定义 `compact-lite` RPC，方法 `getConfig`、`updateConfig`，事件 `changed`。配置保存在 `ctx.storage` 的 `config` 键（全局插件命名空间）。
-- Desktop GUI：`gui/plugin.toml` + `gui/init.js`，`AddSettingsPage` 注册 `compact-lite` 设置页，`AddPanel` 注册会话侧边栏面板 `settings`，`AddSlot` 在 `sidebar.footer` 注册左侧边栏入口，`ctx.CreateEditor` 提供五个数值输入框，`Server.RpcAsync` 读写配置，`Toast` 提示保存结果，`AddCommand` 提供 `/compact-lite` 与 `/compact-lite-panel` 入口。
+- Desktop GUI：`gui/plugin.toml` + `gui/init.js`，`AddSettingsPage` 注册 `compact-lite` 设置页，`AddPanel` 注册会话侧边栏面板 `settings`，`AddTitlebarItem` 注册标题栏右上角入口（`label: "压缩"`、`title: "打开 Compact Lite"`、`alwaysInTitlebar: true`，与用量看板的 `AddTitlebarItem` 统一样式），`ctx.CreateEditor` 提供五个数值输入框，`Server.RpcAsync` 读写配置，`Toast` 提示保存结果，`AddCommand` 提供 `/compact-lite` 与 `/compact-lite-panel` 入口。
 - 所有定时器在插件卸载时清理，hook/tool/RPC 注册显式 dispose。
 
 ## 验收标准

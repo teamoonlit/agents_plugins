@@ -22,7 +22,7 @@
 
 ### opencode-compact-lite
 
-需要 OpenCode `2.6.x` Desktop。将 `packages/opencode-compact-lite` 加入 OpenCode 配置的 `plugins`，或使用 `opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/opencode-compact-lite"` 安装。启用后在 Desktop **Settings → Compact Lite** 或左侧边栏 **Compact Lite** 入口（会话侧边栏面板）中配置，所有开关默认关闭。
+需要 OpenCode `2.6.x` Desktop。将 `packages/opencode-compact-lite` 加入 OpenCode 配置的 `plugins`，或使用 `opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/opencode-compact-lite"` 安装。启用后在 Desktop **Settings → Compact Lite**、标题栏右上角 **压缩** 入口（与用量看板的 **用量** 入口同为原生标题栏按钮）或会话侧边栏面板中配置，所有开关默认关闭。
 
 完整设置、行为与限制见 [`packages/opencode-compact-lite/README.md`](packages/opencode-compact-lite/README.md)。
 
