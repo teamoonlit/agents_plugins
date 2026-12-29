@@ -9,6 +9,7 @@ export default plugin.defineWindow((ctx) => {
   const Popover = ctx.GetService("Popover")
   const Layout = ctx.GetService("Layout")
   const App = ctx.GetService("App")
+  const System = ctx.GetService("System")
 
   const changed = ctx.CreateSignal<[]>()
   const searchEditor = ctx.CreateEditor("")
@@ -21,6 +22,7 @@ export default plugin.defineWindow((ctx) => {
     Server,
     Toast,
     Popover,
+    System,
     searchEditor,
     state,
   }
@@ -53,6 +55,7 @@ export default plugin.defineWindow((ctx) => {
       showHitChart: state.showHitChart,
       showTokenChart: state.showTokenChart,
       tokenRange: state.tokenRange,
+      trendRange: state.trendRange,
       byTime: state.byTime,
       showTTFT: state.showTTFT,
       showReason: state.showReason,
@@ -65,6 +68,7 @@ export default plugin.defineWindow((ctx) => {
       if (typeof saved.project === "string") state.project = saved.project
       if (saved.view === "turns" || saved.view === "messages") state.view = saved.view
       if (saved.tokenRange === "recent" || saved.tokenRange === "all") state.tokenRange = saved.tokenRange
+      if (saved.trendRange === "recent" || saved.trendRange === "all") state.trendRange = saved.trendRange
       for (const key of [
         "byTime",
         "showTTFT",

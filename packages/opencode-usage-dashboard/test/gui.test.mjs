@@ -199,6 +199,7 @@ function makeEnv(options = {}) {
     Server: server,
     Toast: { Show: (toast) => toasts.push(toast) },
     Popover: { Toggle: (spec) => popoverCalls.push(spec) },
+    System: { UtcOffset: () => options.utcOffsetSeconds ?? 8 * 3600 },
     searchEditor: { Text: () => "", Version: () => 0 },
     state: createDashboardState(),
   }
@@ -336,6 +337,7 @@ test("hover readouts are shared across trend charts and independent for tokens",
   assert.equal(byKey(tree, "ud-hit-chart").props.hoveredIndex, 0)
   const readout = allText(byKey(tree, "ud-trend-readout"))
   assert.ok(readout.includes("第1轮"))
+  assert.ok(readout.includes("时间"))
   assert.ok(readout.includes("生成速率"))
   assert.ok(readout.includes("低命中"))
   assert.ok(readout.includes("第2步"))
@@ -433,6 +435,83 @@ test("trend zoom/pan controls update the shared window and view tabs reset it", 
   // Per-message view hides the turn-duration toggle.
   assert.equal(findAll(tree, (node) => node.props?.key === "ud-tg-ms").length, 0)
   assert.equal(byKey(tree, "ud-speed-chart").props.series[0].name, "生成速率 tok/s")
+})
+
+test("trend range segmented control switches between recent 100 rows and all rows and resets the trend window", async () => {
+  const app = await mount()
+  let tree = app.tree
+  assert.equal(app.env.state.trendRange, "recent")
+  const rangeControl = byKey(tree, "ud-trend-range")
+  assert.deepEqual(rangeControl.props.items.map((item) => item.label), ["最近100条", "全部"])
+  assert.equal(rangeControl.props.value, "recent")
+
+  byKey(tree, "ud-trend-zoom-in").props.onPress()
+  byKey(tree, "ud-speed-chart").props.onHover({ index: 1 })
+  tree = app.render()
+  assert.equal(app.env.state.trendZoom, 2)
+  assert.equal(app.env.state.trendHover, 1)
+
+  byKey(tree, "ud-trend-range").props.onChange({ value: "all" })
+  tree = app.render()
+  assert.equal(app.env.state.trendRange, "all")
+  assert.equal(app.env.state.trendZoom, 1)
+  assert.equal(app.env.state.trendStart, 0)
+  assert.equal(app.env.state.trendHover, null)
+  assert.equal(byKey(tree, "ud-trend-range").props.value, "all")
+
+  byKey(tree, "ud-trend-zoom-in").props.onPress()
+  tree = app.render()
+  byKey(tree, "ud-trend-range").props.onChange({ value: "recent" })
+  tree = app.render()
+  assert.equal(app.env.state.trendRange, "recent")
+  assert.equal(app.env.state.trendZoom, 1)
+  assert.equal(byKey(tree, "ud-trend-range").props.value, "recent")
+})
+
+test("dashboard buttons and switches use one host control size and reasoning zeros are interpolated", async () => {
+  const app = await mount()
+  const tree = app.tree
+  const buttons = findAll(tree, (node) => node.kind === "button" || node.kind === "iconButton")
+  assert.ok(buttons.length > 0)
+  for (const button of buttons) assert.ok(button.props.size == null || button.props.size === "normal")
+  const segmented = findAll(tree, (node) => node.kind === "segmented").map((node) => node.props.key)
+  assert.deepEqual(segmented, ["ud-view-tabs", "ud-trend-range", "ud-token-range"])
+  assert.equal(byKey(tree, "ud-tg-time").kind, "button")
+  assert.equal(byKey(tree, "ud-tg-time").props.variant, "ghost")
+  assert.equal(byKey(tree, "ud-tg-reason").props.variant, "neutral")
+  assert.equal(byKey(tree, "ud-tg-reason").props.pressed, true)
+  assert.equal(byKey(tree, "mcp-btn").props.h, 28)
+  assert.equal(byKey(tree, "mcp-btn").props.radius, 6)
+
+  const speed = byKey(tree, "ud-speed-chart")
+  const reasonValues = speed.props.series.find((s) => s.name === "思考速率 tok/s").values
+  assert.equal(reasonValues.length, 4)
+  assert.ok(reasonValues.every((v) => v > 0))
+  assert.ok(Math.abs(reasonValues[1] - (reasonValues[0] + reasonValues[2]) / 2) < 0.02)
+})
+
+test("times use the host System.UtcOffset instead of the plugin runtime timezone", async () => {
+  const app = await mount({ utcOffsetSeconds: 8 * 3600 })
+  let tree = app.tree
+  byKey(tree, "ud-speed-chart").props.onHover({ index: 0 })
+  tree = app.render()
+  // First turn starts at the user boundary timestamp 1000 ms (1970-01-01 00:00:01 UTC).
+  assert.ok(allText(byKey(tree, "ud-trend-readout")).includes("1970-01-01 08:00"))
+
+  byKey(tree, "ud-tg-time").props.onPress()
+  tree = app.render()
+  assert.deepEqual(byKey(tree, "ud-speed-chart").props.labels, [
+    "01-01 08:00:01",
+    "01-01 08:00:05",
+    "01-01 08:00:09",
+    "01-01 08:00:12",
+  ])
+
+  const shifted = await mount({ utcOffsetSeconds: -5 * 3600 })
+  let shiftedTree = shifted.tree
+  byKey(shiftedTree, "ud-speed-chart").props.onHover({ index: 0 })
+  shiftedTree = shifted.render()
+  assert.ok(allText(byKey(shiftedTree, "ud-trend-readout")).includes("1969-12-31 19:00"))
 })
 
 test("session list expands children, toolbar refreshes, and MCP button opens the popover", async () => {

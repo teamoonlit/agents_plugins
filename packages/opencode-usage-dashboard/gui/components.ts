@@ -7,16 +7,6 @@ export const TINY = Object.freeze({ size: 10, color: "text-faint" as const })
 export const TREND_CHART_HEIGHT = 112
 export const TOKEN_CHART_HEIGHT = 120
 
-const CHIP = Object.freeze({
-  role: "button" as const,
-  h: 22,
-  px: 7,
-  radius: 5,
-  borderWidth: 1,
-  align: "center" as const,
-  justify: "center" as const,
-})
-
 export function Card(props: { k: string; v: string; s: string; value?: number; metric?: boolean }): UiNode {
   const valueNode =
     props.metric && props.value != null
@@ -76,6 +66,7 @@ export function DetailBox(children: UiNode[]): UiNode {
   return ui.box({ w: "full", pad: 6, radius: 5, fill: "surface-2", gap: 3 }, children)
 }
 
+/** A toggle chip built on the host's standard button so all controls share one height/style. */
 export function chip(
   label: string,
   active: boolean,
@@ -83,18 +74,13 @@ export function chip(
   h: (fn: UiHandler) => UiHandler,
   onPress: UiHandler,
 ): UiNode {
-  return ui.row(
-    {
-      ...CHIP,
-      key,
-      label,
-      fill: active ? "surface-3" : undefined,
-      border: active ? "border-strong" : "border-weak",
-      hover: "surface-hover",
-      onPress: h(onPress),
-    },
-    [ui.text(label, { size: 11, color: active ? "text-base" : "text-weak", noWrap: true })],
-  )
+  return ui.button({
+    key,
+    text: label,
+    variant: active ? "neutral" : "ghost",
+    pressed: active,
+    onPress: h(onPress),
+  })
 }
 
 export function readoutItem(label: string, value: string, color: SemanticToken = "text-base"): UiNode {

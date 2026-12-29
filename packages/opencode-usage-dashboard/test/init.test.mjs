@@ -97,6 +97,7 @@ function makeHarness() {
       },
     },
   })
+  services.set("System", { Now: () => Date.now(), UtcOffset: () => 8 * 3600 })
 
   const result = windowDef.fn(ctx)
   return {
@@ -120,8 +121,8 @@ function makeHarness() {
 
 test("defineWindow registers commands, titlebar, popover, and one panel launcher for 2.6.7", () => {
   const h = makeHarness()
-  // Removed unused Models/System lookups; only services the window actually uses are requested.
-  assert.deepEqual(h.requested, ["Sessions", "Server", "Toast", "Popover", "Layout", "App"])
+  // Only services the window actually uses are requested; System supplies the local UTC offset.
+  assert.deepEqual(h.requested, ["Sessions", "Server", "Toast", "Popover", "Layout", "App", "System"])
 
   assert.equal(h.commands.length, 1)
   assert.equal(h.commands[0].id, "open")
@@ -182,6 +183,7 @@ test("routed-session and visibility signals update state", () => {
   assert.equal(initial.showTokenChart, true)
   assert.equal(initial.refreshMs, 0)
   assert.equal(initial.tokenRange, "recent")
+  assert.equal(initial.trendRange, "recent")
 
   const before = h.getVersion()
   h.connected.routed({ id: "s2", directory: "D:/y" })
@@ -206,6 +208,7 @@ test("hot state persists whitelisted fields and ignores invalid values", () => {
     showHitChart: false,
     showTokenChart: false,
     tokenRange: "all",
+    trendRange: "all",
     byTime: true,
     showTTFT: false,
     showReason: false,
@@ -221,6 +224,7 @@ test("hot state persists whitelisted fields and ignores invalid values", () => {
     showHitChart: false,
     showTokenChart: false,
     tokenRange: "all",
+    trendRange: "all",
     byTime: true,
     showTTFT: false,
     showReason: false,
@@ -233,6 +237,7 @@ test("hot state persists whitelisted fields and ignores invalid values", () => {
     project: 123,
     view: "grid",
     tokenRange: "forever",
+    trendRange: "forever",
     refreshMs: 1234,
     byTime: "yes",
     showTTFT: 1,
@@ -241,6 +246,7 @@ test("hot state persists whitelisted fields and ignores invalid values", () => {
   assert.equal(afterInvalid.project, "p1")
   assert.equal(afterInvalid.view, "messages")
   assert.equal(afterInvalid.tokenRange, "all")
+  assert.equal(afterInvalid.trendRange, "all")
   assert.equal(afterInvalid.refreshMs, 5000)
   assert.equal(afterInvalid.byTime, true)
   assert.equal(afterInvalid.showTTFT, false)

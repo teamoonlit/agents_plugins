@@ -16,6 +16,7 @@ const ui = {
   iconButton: (props) => node("iconButton", props),
   checkbox: (props) => node("checkbox", props),
   tabs: (props) => node("tabs", props),
+  segmented: (props) => node("segmented", props),
   chart: (props) => node("chart", props),
   virtualList: (props) => node("virtualList", props),
   field: (props) => node("field", props),

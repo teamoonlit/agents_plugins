@@ -75,6 +75,40 @@ export interface TrendRow {
   agent?: string | null
 }
 
+/** Number of most recent rows shown by the trend chart "recent" range. */
+export const TREND_RECENT_LIMIT = 100
+
+export function selectTrendRows(rows: TrendRow[], range: "recent" | "all"): TrendRow[] {
+  return range === "recent" ? rows.slice(-TREND_RECENT_LIMIT) : rows
+}
+
+/**
+ * Charts only accept `number[]`, so missing or zero points would draw drops to zero.
+ * Replaces non-positive gaps with values linearly interpolated between the nearest positive
+ * neighbors. Leading/trailing gaps repeat the nearest positive value; all-gap input stays zero.
+ */
+export function interpolatePositiveSeries(values: (number | null | undefined)[]): number[] {
+  const out = values.map((v) => (v != null && Number.isFinite(v) && v > 0 ? Number(v) : 0))
+  const known: number[] = []
+  for (let i = 0; i < out.length; i++) if (out[i] > 0) known.push(i)
+  if (known.length === 0) return out
+  const first = known[0]
+  const last = known[known.length - 1]
+  for (let i = 0; i < first; i++) out[i] = out[first]
+  for (let i = last + 1; i < out.length; i++) out[i] = out[last]
+  for (let k = 1; k < known.length; k++) {
+    const a = known[k - 1]
+    const b = known[k]
+    if (b - a <= 1) continue
+    const va = out[a]
+    const vb = out[b]
+    for (let i = a + 1; i < b; i++) {
+      out[i] = va + ((vb - va) * (i - a)) / (b - a)
+    }
+  }
+  return out.map((v) => Number(v.toFixed(2)))
+}
+
 export function buildTrendRows(timeline: Timeline, view: "turns" | "messages"): TrendRow[] {
   if (view === "turns") {
     return timeline.turns.map((t) => ({
@@ -112,8 +146,14 @@ export function buildTrendRows(timeline: Timeline, view: "turns" | "messages"): 
   }))
 }
 
-export function trendRowLabel(row: TrendRow, index: number, byTime: boolean, view: "turns" | "messages"): string {
-  if (byTime) return fmtAxisTime(row.time)
+export function trendRowLabel(
+  row: TrendRow,
+  index: number,
+  byTime: boolean,
+  view: "turns" | "messages",
+  offsetSeconds = 0,
+): string {
+  if (byTime) return fmtAxisTime(row.time, offsetSeconds)
   return view === "turns" ? `第${row.index ?? index + 1}轮` : `#${row.seq ?? index + 1}`
 }
 

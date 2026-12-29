@@ -4,7 +4,10 @@ import {
   adjustChartWindow,
   buildTrendRows,
   chartWindow,
+  interpolatePositiveSeries,
   maxZoomFactor,
+  selectTrendRows,
+  TREND_RECENT_LIMIT,
   trendRowLabel,
   trendRowTitle,
 } from "../gui/charts.ts"
@@ -16,6 +19,7 @@ import {
   fmtDur,
   fmtMs,
   fmtPct,
+  fmtTime,
   fmtTps,
   lowStepHit,
   p95Tps,
@@ -80,6 +84,10 @@ test("formatting helpers handle missing and large values", () => {
   assert.equal(fmtTps(null), "—")
   assert.equal(fmtAxisTime(null), "—")
   assert.match(fmtAxisTime(Date.UTC(2026, 0, 2, 3, 4, 5)), /^\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+  // Offset is seconds east of UTC (host System.UtcOffset), independent of the JS runtime timezone.
+  assert.equal(fmtTime(Date.UTC(2026, 0, 2, 23, 4), 8 * 3600), "2026-01-03 07:04")
+  assert.equal(fmtAxisTime(Date.UTC(2026, 0, 2, 23, 4, 5), 8 * 3600), "01-03 07:04:05")
+  assert.equal(fmtTime(Date.UTC(2026, 0, 2, 3, 4), -5 * 3600), "2026-01-01 22:04")
 })
 
 function assistant(id, created, extra = {}) {
@@ -137,6 +145,26 @@ test("buildTrendRows derives turn rows with low-hit markers and message rows wit
   assert.equal(messageRows[0].model.id, "m")
   assert.equal(messageRows[0].agent, "build")
   assert.equal(messageRows[0].durationMs, timeline.items[0].fullMs)
+})
+
+test("selectTrendRows keeps the latest 100 rows for recent and all rows otherwise", () => {
+  assert.equal(TREND_RECENT_LIMIT, 100)
+  const rows = buildTrendRows(sampleTimeline(), "messages")
+  const many = Array.from({ length: 105 }, (_, i) => ({ ...rows[0], key: "m" + (i + 1), seq: i + 1 }))
+  const recent = selectTrendRows(many, "recent")
+  assert.equal(recent.length, 100)
+  assert.equal(recent[0].seq, 6)
+  assert.equal(recent.at(-1).seq, 105)
+  assert.equal(selectTrendRows(many, "all"), many)
+  assert.equal(selectTrendRows(many, "all").length, 105)
+})
+
+test("interpolatePositiveSeries fills zero/null gaps linearly and extends nearest positive edges", () => {
+  assert.deepEqual(interpolatePositiveSeries([0, 10, 0, 0, 40, 0]), [10, 10, 20, 30, 40, 40])
+  assert.deepEqual(interpolatePositiveSeries([null, 30, undefined, 0]), [30, 30, 30, 30])
+  assert.deepEqual(interpolatePositiveSeries([5, null, 5]), [5, 5, 5])
+  assert.deepEqual(interpolatePositiveSeries([0, null, 0]), [0, 0, 0])
+  assert.deepEqual(interpolatePositiveSeries([]), [])
 })
 
 test("trend labels use indexes, message numbers, or local axis times", () => {

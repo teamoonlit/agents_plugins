@@ -41,18 +41,24 @@ export function fmtTps(t: number | null | undefined): string {
   return t == null ? "—" : t.toFixed(1)
 }
 
-export function fmtTime(ms: number | null | undefined): string {
-  if (!ms) return "—"
-  const d = new Date(ms)
-  const p = (x: number) => String(x).padStart(2, "0")
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+// Plugin JS runs in UTC, so format epoch ms with the host-provided local UTC offset
+// (`System.UtcOffset(ms)`, seconds east of UTC) instead of relying on Date's local getters.
+function utcDate(ms: number, offsetSeconds: number): Date {
+  return new Date(ms + (Number.isFinite(offsetSeconds) ? offsetSeconds : 0) * 1000)
 }
 
-export function fmtAxisTime(ms: number | null | undefined): string {
+export function fmtTime(ms: number | null | undefined, offsetSeconds = 0): string {
   if (!ms) return "—"
-  const d = new Date(ms)
+  const d = utcDate(ms, offsetSeconds)
   const p = (x: number) => String(x).padStart(2, "0")
-  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`
+}
+
+export function fmtAxisTime(ms: number | null | undefined, offsetSeconds = 0): string {
+  if (!ms) return "—"
+  const d = utcDate(ms, offsetSeconds)
+  const p = (x: number) => String(x).padStart(2, "0")
+  return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`
 }
 
 export function relTime(ms: number | null | undefined): string {

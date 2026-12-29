@@ -3,7 +3,9 @@ import {
   adjustChartWindow,
   buildTrendRows,
   chartWindow,
+  interpolatePositiveSeries,
   maxZoomFactor,
+  selectTrendRows,
   trendRowLabel,
   trendRowTitle,
   type ZoomAction,
@@ -129,8 +131,7 @@ export function renderMcpPopover(env: DashboardEnv, view: View): UiNode {
       ui.button({
         key: "mcp-pop-refresh",
         text: state.refreshState === "busy" ? "刷新中" : "刷新",
-        size: "small",
-        variant: "ghost",
+        variant: "neutral",
         disabled: state.refreshState === "busy",
         loading: state.refreshState === "busy",
         onPress: view.Handler(() => refreshNow(env)),
@@ -312,6 +313,22 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
   const timelineError = selectedID ? state.timelineError.get(selectedID) : undefined
   const search = env.searchEditor.Text().trim().toLowerCase()
 
+  // Plugin JS runs in UTC; convert timestamps with the host's local UTC offset (seconds east of UTC).
+  const offsetCache = new Map<number, number>()
+  const utcOffsetSeconds = (ms: number | null | undefined): number => {
+    if (!ms) return 0
+    const cached = offsetCache.get(ms)
+    if (cached != null) return cached
+    let offset = 0
+    try {
+      const value = env.System?.UtcOffset(ms)
+      if (typeof value === "number" && Number.isFinite(value)) offset = value
+    } catch {}
+    offsetCache.set(ms, offset)
+    return offset
+  }
+  const localTime = (ms: number | null | undefined) => fmtTime(ms, utcOffsetSeconds(ms))
+
   const version = [
     "ud3",
     env.changed.Version(),
@@ -335,6 +352,7 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
     state.showHitChart ? 1 : 0,
     state.showTokenChart ? 1 : 0,
     state.tokenRange,
+    state.trendRange,
     state.byTime ? 1 : 0,
     state.showTTFT ? 1 : 0,
     state.showReason ? 1 : 0,
@@ -345,6 +363,7 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
     state.trendStart,
     state.tokenZoom,
     state.tokenStart,
+    utcOffsetSeconds(Date.now()),
     state.expandedParents.size,
     state.expandedRows.size,
     state.childrenMap.size,
@@ -497,7 +516,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
           key: `ud-${target}-pan-left`,
           icon: "chevron-left",
           label: "向左平移",
-          size: "small",
           variant: "ghost",
           disabled: !canLeft,
           onPress: h(() => adjustZoom(target, total, "left")),
@@ -512,7 +530,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
           key: `ud-${target}-pan-right`,
           icon: "chevron-right",
           label: "向右平移",
-          size: "small",
           variant: "ghost",
           disabled: !canRight,
           onPress: h(() => adjustZoom(target, total, "right")),
@@ -520,7 +537,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
         ui.button({
           key: `ud-${target}-zoom-in`,
           text: "放大",
-          size: "small",
           variant: "ghost",
           disabled: !canIn,
           onPress: h(() => adjustZoom(target, total, "in")),
@@ -528,7 +544,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
         ui.button({
           key: `ud-${target}-zoom-out`,
           text: "缩小",
-          size: "small",
           variant: "ghost",
           disabled: !canOut,
           onPress: h(() => adjustZoom(target, total, "out")),
@@ -536,7 +551,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
         ui.button({
           key: `ud-${target}-zoom-reset`,
           text: "重置",
-          size: "small",
           variant: "ghost",
           disabled: !canOut && !canLeft && !canRight,
           onPress: h(() => adjustZoom(target, total, "reset")),
@@ -615,7 +629,7 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
         ui.text("·", TINY),
         ui.text(`${timeline?.summary.steps ?? 0} 步`, SMALL),
         selectedSession?.time?.updated
-          ? ui.text(`· ${fmtTime(selectedSession.time.updated)}`, SMALL)
+          ? ui.text(`· ${localTime(selectedSession.time.updated)}`, SMALL)
           : null,
       ]),
       ui.row({ w: "full", gap: 6, align: "center", wrap: true }, [
@@ -643,7 +657,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
         ui.button({
           key: "ud-refresh",
           text: state.refreshState === "busy" ? "刷新中" : state.refreshState === "done" ? "已刷新" : "刷新",
-          size: "small",
           variant: state.refreshState === "done" ? "primary" : "neutral",
           disabled: state.refreshState === "busy",
           loading: state.refreshState === "busy",
@@ -653,7 +666,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
         ui.button({
           key: "ud-active",
           text: "活跃",
-          size: "small",
           variant: "neutral",
           onPress: h(handlers.locateActive),
         }),
@@ -662,10 +674,10 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
             key: "mcp-btn",
             role: "button",
             label: mcpLabel,
-            h: 24,
-            px: 7,
-            gap: 4,
-            radius: 5,
+            h: 28,
+            px: 11,
+            gap: 6,
+            radius: 6,
             border: "border-weak",
             borderWidth: 1,
             align: "center",
@@ -675,9 +687,9 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
           },
           [
             ui.box({ w: 6, h: 6, radius: 3, fill: mcpTone, shrink: false }),
-            ui.icon("mcp", { size: 13, color: "icon-weak" }),
-            ui.text(mcpLabel, { size: 11, color: "text-base", noWrap: true }),
-            ui.icon("chevron-down", { size: 11, color: "icon-weak" }),
+            ui.icon("mcp", { size: 14, color: "icon-weak" }),
+            ui.text(mcpLabel, { size: 12, color: "text-base", weight: "medium", noWrap: true }),
+            ui.icon("chevron-down", { size: 12, color: "icon-weak" }),
           ],
         ),
       ]),
@@ -774,15 +786,12 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
           ? ui.iconButton({
               key: row.key + "-expand",
               icon: expanded ? "chevron-down" : "chevron-right",
-              size: "small",
               variant: "ghost",
               label: expanded ? "收起子会话" : "展开子会话",
-              w: 24,
-              h: 24,
               shrink: false,
               onPress: h(() => handlers.toggleParent(s.id)),
             })
-          : ui.box({ w: 24, h: 24, shrink: false }),
+          : ui.box({ w: 28, h: 28, shrink: false }),
         main,
       ])
     }
@@ -856,7 +865,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
                 ? ui.button({
                     key: "ud-load-more",
                     text: `加载更多（已显示 ${rootList.length}）`,
-                    size: "small",
                     variant: "ghost",
                     onPress: h(() => {
                       state.sessionLimit = Math.min(state.sessionLimit + 50, 200)
@@ -891,7 +899,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
             ui.button({
               key: "ud-retry",
               text: "重试",
-              size: "small",
               variant: "neutral",
               onPress: h(() => {
                 state.timelineRequested.delete(selectedID || "")
@@ -913,7 +920,6 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
             ui.button({
               key: "ud-retry-inline",
               text: "重试",
-              size: "small",
               variant: "neutral",
               onPress: h(() => handlers.refresh()),
             }),
@@ -971,8 +977,11 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
       content.push(ui.box({ w: "full", cols: cardWidth, gap: 6 }, cards))
 
       // Shared trend rows for all trend charts
-      const chartRows = buildTrendRows(timeline, state.view)
-      const labels = chartRows.map((row, index) => trendRowLabel(row, index, state.byTime, state.view))
+      const allChartRows = buildTrendRows(timeline, state.view)
+      const chartRows = selectTrendRows(allChartRows, state.trendRange)
+      const labels = chartRows.map((row, index) =>
+        trendRowLabel(row, index, state.byTime, state.view, utcOffsetSeconds(row.time)),
+      )
       const isTurns = state.view === "turns"
       const lowHitCount = chartRows.filter((d) => d.lowHit).length
       const trendWin = chartWindow(chartRows.length, state.trendZoom, state.trendStart)
@@ -990,7 +999,8 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
       if (state.showReason && hasAny(visibleRows.map((d) => d.reasonTps))) {
         speedSeries.push({
           name: "思考速率 tok/s",
-          values: visibleRows.map((d) => numOrZero(d.reasonTps)),
+          // Interpolate rows without reasoning so the curve connects across them instead of dropping to 0.
+          values: interpolatePositiveSeries(visibleRows.map((d) => d.reasonTps)),
           color: "status-warning",
         })
       }
@@ -1134,6 +1144,7 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
                 noWrap: true,
                 tabular: true,
               }),
+              readoutItem("时间", localTime(hoveredTrend.time)),
               readoutItem("生成速率", `${fmtTps(hoveredTrend.tps)} tok/s`, "status-info"),
               readoutItem("思考速率", `${fmtTps(hoveredTrend.reasonTps)} tok/s`, "status-warning"),
               readoutItem("TTFT", fmtDur(hoveredTrend.ttftMs), "status-success"),
@@ -1160,28 +1171,45 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
 
       content.push(
         ui.col({ w: "full", fill: "surface-1", border: "border-weak", borderWidth: 1, radius: 8, gap: 0 }, [
-          ui.row({ w: "full", px: 10, py: 8, gap: 6, align: "center", justify: "between" }, [
+          ui.row({ w: "full", px: 10, py: 8, gap: 6, align: "center", justify: "between", wrap: true }, [
             ui.text("性能趋势", { size: 12, weight: "semibold", color: "text-base" }),
-            ui.tabs({
-              key: "ud-view-tabs",
-              items: [
-                { id: "turns", label: "按轮次" },
-                { id: "messages", label: "按消息" },
-              ],
-              value: state.view,
-              size: "small",
-              variant: "pill",
-              onChange: h((event) => {
-                if (event.value === "turns" || event.value === "messages") {
-                  state.view = event.value
-                  state.trendHover = null
-                  state.trendZoom = 1
-                  state.trendStart = 0
-                  state.expandedRows = new Set()
-                  env.changed.Fire()
-                }
+            ui.row({ gap: 6, align: "center", wrap: true }, [
+              ui.segmented({
+                key: "ud-view-tabs",
+                items: [
+                  { id: "turns", label: "按轮次" },
+                  { id: "messages", label: "按消息" },
+                ],
+                value: state.view,
+                onChange: h((event) => {
+                  if (event.value === "turns" || event.value === "messages") {
+                    state.view = event.value
+                    state.trendHover = null
+                    state.trendZoom = 1
+                    state.trendStart = 0
+                    state.expandedRows = new Set()
+                    env.changed.Fire()
+                  }
+                }),
               }),
-            }),
+              ui.segmented({
+                key: "ud-trend-range",
+                items: [
+                  { id: "recent", label: "最近100条" },
+                  { id: "all", label: "全部" },
+                ],
+                value: state.trendRange,
+                onChange: h((event) => {
+                  if (event.value === "recent" || event.value === "all") {
+                    state.trendRange = event.value
+                    state.trendHover = null
+                    state.trendZoom = 1
+                    state.trendStart = 0
+                    env.changed.Fire()
+                  }
+                }),
+              }),
+            ]),
           ]),
           ui.divider({ w: "full" }),
           ui.row({ w: "full", px: 10, py: 7, gap: 8, align: "center", wrap: true }, [
@@ -1281,7 +1309,7 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
               readoutItem("命中率", fmtPct(hoveredToken.cacheHitRate)),
               readoutItem("成本", fmtCost(hoveredToken.cost)),
               readoutItem("模型", modelLabel(hoveredToken.model)),
-              readoutItem("时间", fmtTime(hoveredToken.time)),
+              readoutItem("时间", localTime(hoveredToken.time)),
             ],
           )
         : ui.text("悬停图表查看该点 Token 实际数值", { size: 10, color: "text-faint", px: 4, py: 3, w: "full" })
@@ -1320,22 +1348,23 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
               }),
             ]),
             state.showTokenChart
-              ? ui.row({ gap: 4, align: "center" }, [
-                  chip("最近100", state.tokenRange === "recent", "ud-tg-recent", h, () => {
-                    state.tokenRange = "recent"
-                    state.tokenHover = null
-                    state.tokenZoom = 1
-                    state.tokenStart = 0
-                    env.changed.Fire()
+              ? ui.segmented({
+                  key: "ud-token-range",
+                  items: [
+                    { id: "recent", label: "最近100条" },
+                    { id: "all", label: "全部" },
+                  ],
+                  value: state.tokenRange,
+                  onChange: h((event) => {
+                    if (event.value === "recent" || event.value === "all") {
+                      state.tokenRange = event.value
+                      state.tokenHover = null
+                      state.tokenZoom = 1
+                      state.tokenStart = 0
+                      env.changed.Fire()
+                    }
                   }),
-                  chip("全部", state.tokenRange === "all", "ud-tg-all", h, () => {
-                    state.tokenRange = "all"
-                    state.tokenHover = null
-                    state.tokenZoom = 1
-                    state.tokenStart = 0
-                    env.changed.Fire()
-                  }),
-                ])
+                })
               : null,
           ]),
           state.showTokenChart ? ui.divider({ w: "full" }) : null,
@@ -1412,7 +1441,7 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
           {
             key: "row-m" + m.seq,
             role: "button",
-            label: `#${m.seq} ${fmtTime(m.time)} ${modelName(m.model)}`,
+            label: `#${m.seq} ${localTime(m.time)} ${modelName(m.model)}`,
             w: "full",
             minH: 26,
             gap: 5,
@@ -1425,7 +1454,7 @@ export function renderDashboard(env: DashboardEnv, view: View, props: PanelProps
           },
           [
             ui.text(`#${m.seq}`, { size: 11, weight: "semibold", color: "text-base", w: 42, noWrap: true }),
-            ui.text(`${fmtTime(m.time)} · ${modelName(m.model)}`, {
+            ui.text(`${localTime(m.time)} · ${modelName(m.model)}`, {
               size: 11,
               color: "text-base",
               grow: 1,

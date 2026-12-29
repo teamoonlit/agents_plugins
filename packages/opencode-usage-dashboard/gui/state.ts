@@ -16,6 +16,7 @@ export interface DashboardState {
   showHitChart: boolean
   showTokenChart: boolean
   tokenRange: "recent" | "all"
+  trendRange: "recent" | "all"
   byTime: boolean
   showTTFT: boolean
   showReason: boolean
@@ -54,6 +55,7 @@ export interface DashboardEnv {
   Server: ServerService
   Toast: ToastService
   Popover: PopoverService
+  System: SystemService
   searchEditor: Editor
   state: DashboardState
 }
@@ -72,6 +74,7 @@ export function createDashboardState(): DashboardState {
     showHitChart: true,
     showTokenChart: true,
     tokenRange: "recent",
+    trendRange: "recent",
     byTime: false,
     showTTFT: true,
     showReason: true,
