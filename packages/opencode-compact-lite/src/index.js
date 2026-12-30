@@ -28,6 +28,29 @@ import {
 const STORAGE_KEY = "config";
 const TOOL_NAME = "compact_context";
 const TOOL_DESCRIPTION = "Request native context compaction.";
+const INSTANCES_KEY = Symbol.for("opencode-compact-lite.instances.v1");
+
+function liveInstances() {
+  const store = globalThis;
+  if (!(store[INSTANCES_KEY] instanceof Set)) store[INSTANCES_KEY] = new Set();
+  return store[INSTANCES_KEY];
+}
+
+function configsEqual(a, b) {
+  return (
+    a.version === b.version &&
+    a.early.enabled === b.early.enabled &&
+    a.early.thresholdRatio === b.early.thresholdRatio &&
+    a.early.mode === b.early.mode &&
+    a.idle.enabled === b.idle.enabled &&
+    a.idle.delayMinutes === b.idle.delayMinutes &&
+    a.idle.thresholdRatio === b.idle.thresholdRatio &&
+    a.idle.recentActiveMinutes === b.idle.recentActiveMinutes &&
+    a.selfTool.enabled === b.selfTool.enabled &&
+    a.selfTool.mode === b.selfTool.mode &&
+    a.selfTool.delaySeconds === b.selfTool.delaySeconds
+  );
+}
 
 const EVENT_TYPES = [
   "session.execution.started",
@@ -95,6 +118,26 @@ export default Plugin.define({
     let toolRegistration;
     const hookRegistrations = [];
 
+    function enqueueConfig(task) {
+      const run = configQueue.then(task);
+      configQueue = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
+    }
+
+    async function readStoredConfig() {
+      try {
+        const stored = await ctx.storage.get(STORAGE_KEY);
+        if (stored === undefined) return cloneConfig(DEFAULT_CONFIG);
+        return normalizeConfig(stored);
+      } catch (error) {
+        warn("stored configuration is invalid; using defaults", error);
+        return cloneConfig(DEFAULT_CONFIG);
+      }
+    }
+
     function stateFor(sessionID) {
       let state = states.get(sessionID);
       if (state === undefined) {
@@ -161,17 +204,34 @@ export default Plugin.define({
     // F1: early compaction
     // ---------------------------------------------------------------------
 
-    async function maybeEarlyCompact(sessionID, origin) {
+    function earlyCheckApplies(current, origin, first) {
+      if (origin === "prompt") return current.early.mode === "beforeTurn";
+      if (current.early.mode === "betweenSteps") return true;
+      return current.early.mode === "beforeTurn" && first;
+    }
+
+    async function maybeEarlyCompact(sessionID, origin, { first = false } = {}) {
       const state = states.get(sessionID) ?? stateFor(sessionID);
-      const current = config;
-      if (stopped || !current.early.enabled) return;
-      const expectedMode = origin === "prompt" ? "beforeTurn" : "betweenSteps";
-      if (current.early.mode !== expectedMode) return;
+      if (stopped) return;
+      const current = await syncConfig();
+      if (stopped || states.get(sessionID) !== state) return;
+      if (!current.early.enabled || !earlyCheckApplies(current, origin, first)) return;
       if (state.compactionInFlight || state.f1Queued || state.f1AwaitingBaseline) return;
 
       const usage = await computeSessionUsage(sessionID);
       if (stopped || states.get(sessionID) !== state) return;
-      if (!shouldTriggerEarly(usage, current.early.thresholdRatio, state.f1BaselineTokens)) return;
+      const latest = await syncConfig();
+      if (stopped || states.get(sessionID) !== state) return;
+      if (!latest.early.enabled || !earlyCheckApplies(latest, origin, first)) return;
+      if (!usage) {
+        if (!state.warnedEarlyUsage) {
+          state.warnedEarlyUsage = true;
+          warn(`could not estimate context usage for ${sessionID}; early compaction skipped`);
+        }
+        return;
+      }
+      state.warnedEarlyUsage = false;
+      if (!shouldTriggerEarly(usage, latest.early.thresholdRatio, state.f1BaselineTokens)) return;
       if (state.compactionInFlight || state.f1Queued || state.f1AwaitingBaseline) return;
 
       // Lock synchronously before awaiting so concurrent hooks cannot queue twice.
@@ -205,22 +265,32 @@ export default Plugin.define({
 
     async function runIdleCheck(sessionID) {
       const state = states.get(sessionID);
-      if (state === undefined || stopped || !config.idle.enabled) return;
+      if (state === undefined || stopped) return;
+      const before = config;
+      const current = await syncConfig();
+      if (state === undefined || states.get(sessionID) !== state || stopped || !current.idle.enabled) return;
       if (state.compactionInFlight || state.pending || state.pendingFired) return;
+      if (current.idle.delayMinutes !== before.idle.delayMinutes) {
+        // The delay changed just as this timer fired; apply the new delay instead of firing early.
+        scheduleIdleCheck(sessionID, state);
+        return;
+      }
 
       const session = await safeGetSession(sessionID);
       if (session === undefined) return;
-      if (states.get(sessionID) !== state || stopped || !config.idle.enabled) return;
+      const latest = await syncConfig();
+      if (states.get(sessionID) !== state || stopped || !latest.idle.enabled) return;
       if (state.compactionInFlight || state.pending || state.pendingFired) return;
       if (isSessionBusy(session)) return;
       if (session.revert !== undefined) return;
       if (session.time && session.time.archived !== undefined) return;
-      if (!isRecentlyActive(session, config.idle.recentActiveMinutes)) return;
+      if (!isRecentlyActive(session, latest.idle.recentActiveMinutes)) return;
 
       const usage = await computeSessionUsage(sessionID);
-      if (states.get(sessionID) !== state || stopped || !config.idle.enabled) return;
+      const final = await syncConfig();
+      if (states.get(sessionID) !== state || stopped || !final.idle.enabled) return;
       if (state.compactionInFlight || state.pending || state.pendingFired) return;
-      if (!shouldTriggerByIdleRatio(usage, config.idle.thresholdRatio)) return;
+      if (!shouldTriggerByIdleRatio(usage, final.idle.thresholdRatio)) return;
 
       await admitNativeCompaction(sessionID, state, "idle", { markInFlight: true });
     }
@@ -257,16 +327,26 @@ export default Plugin.define({
       const state = states.get(sessionID);
       if (state === undefined || stopped) return;
       if (!state.pending) return;
-      if (!config.selfTool.enabled || config.selfTool.mode !== "afterTurn") {
+      const before = config;
+      const current = await syncConfig();
+      if (stopped || states.get(sessionID) !== state) return;
+      if (!state.pending) return;
+      if (!current.selfTool.enabled || current.selfTool.mode !== "afterTurn") {
         state.pending = false;
         return;
       }
       if (state.compactionInFlight) return;
+      if (current.selfTool.delaySeconds !== before.selfTool.delaySeconds) {
+        schedulePendingCheck(sessionID, state);
+        return;
+      }
 
       const session = await safeGetSession(sessionID);
       if (states.get(sessionID) !== state || stopped) return;
+      const latest = await syncConfig();
+      if (stopped || states.get(sessionID) !== state) return;
       if (!state.pending) return;
-      if (!config.selfTool.enabled || config.selfTool.mode !== "afterTurn") {
+      if (!latest.selfTool.enabled || latest.selfTool.mode !== "afterTurn") {
         state.pending = false;
         return;
       }
@@ -294,6 +374,15 @@ export default Plugin.define({
       }
     }
 
+    function rearmPendingChecks() {
+      for (const [sessionID, state] of states) {
+        if (state.pendingTimer !== undefined) {
+          clearTimer(state, "pendingTimer");
+          schedulePendingCheck(sessionID, state);
+        }
+      }
+    }
+
     // ---------------------------------------------------------------------
     // Event handling
     // ---------------------------------------------------------------------
@@ -316,6 +405,8 @@ export default Plugin.define({
         return;
       }
 
+      const current = await syncConfig();
+      if (stopped) return;
       const state = stateFor(sessionID);
 
       switch (type) {
@@ -377,7 +468,7 @@ export default Plugin.define({
           if (type === "session.execution.interrupted" && data.reason === "shutdown") return;
           clearTimer(state, "idleTimer");
           clearTimer(state, "pendingTimer");
-          if (config.selfTool.enabled && config.selfTool.mode === "afterTurn" && state.pending) {
+          if (current.selfTool.enabled && current.selfTool.mode === "afterTurn" && state.pending) {
             schedulePendingCheck(sessionID, state);
           }
           scheduleIdleCheck(sessionID, state);
@@ -393,6 +484,20 @@ export default Plugin.define({
     // ---------------------------------------------------------------------
 
     async function applyConfigChange(previous, next) {
+      if (
+        previous.early.enabled !== next.early.enabled ||
+        previous.early.thresholdRatio !== next.early.thresholdRatio ||
+        previous.early.mode !== next.early.mode
+      ) {
+        for (const state of states.values()) {
+          state.f1Queued = false;
+          state.f1QueuedId = undefined;
+          state.f1AwaitingBaseline = false;
+          state.f1BaselineTokens = undefined;
+          state.f1BaselineSeq += 1;
+        }
+      }
+
       if (!next.idle.enabled) {
         clearAllIdleTimers();
       } else if (previous.idle.enabled && previous.idle.delayMinutes !== next.idle.delayMinutes) {
@@ -401,6 +506,12 @@ export default Plugin.define({
 
       if (!next.selfTool.enabled || next.selfTool.mode !== "afterTurn") {
         clearAllPending();
+      } else if (
+        previous.selfTool.enabled &&
+        previous.selfTool.mode === "afterTurn" &&
+        previous.selfTool.delaySeconds !== next.selfTool.delaySeconds
+      ) {
+        rearmPendingChecks();
       }
 
       if (previous.selfTool.enabled !== next.selfTool.enabled || previous.selfTool.mode !== next.selfTool.mode) {
@@ -410,6 +521,49 @@ export default Plugin.define({
           warn("could not reload tools", error);
         }
       }
+    }
+
+    function syncConfig() {
+      return enqueueConfig(async () => {
+        if (stopped) return config;
+        const next = await readStoredConfig();
+        if (stopped) return config;
+        if (configsEqual(config, next)) return config;
+        const previous = config;
+        config = next;
+        await applyConfigChange(previous, next);
+        return config;
+      });
+    }
+
+    async function applyRemoteConfig(saved) {
+      if (stopped) return;
+      let next;
+      try {
+        next = normalizeConfig(saved);
+      } catch (error) {
+        warn("ignored invalid broadcast configuration", error);
+        return;
+      }
+      await enqueueConfig(async () => {
+        if (stopped || configsEqual(config, next)) return;
+        const previous = config;
+        config = next;
+        await applyConfigChange(previous, next);
+      });
+    }
+
+    async function broadcastConfig(saved) {
+      const peers = Array.from(liveInstances()).filter((listener) => listener !== applyRemoteConfig);
+      await Promise.all(
+        peers.map(async (listener) => {
+          try {
+            await listener(saved);
+          } catch (error) {
+            warn("could not propagate configuration to another plugin instance", error);
+          }
+        }),
+      );
     }
 
     async function updateConfig(configInput) {
@@ -424,6 +578,7 @@ export default Plugin.define({
       await ctx.storage.set(STORAGE_KEY, saved);
       config = saved;
       await applyConfigChange(previous, saved);
+      await broadcastConfig(saved);
       if (rpcRegistration !== undefined) {
         try {
           await rpcRegistration.events.emit("changed", {});
@@ -435,15 +590,8 @@ export default Plugin.define({
     }
 
     rpcRegistration = await ctx.rpc.register(CompactLiteRpc, {
-      getConfig: async () => cloneConfig(config),
-      updateConfig: (input) => {
-        const run = configQueue.then(() => updateConfig(input?.config));
-        configQueue = run.then(
-          () => undefined,
-          () => undefined,
-        );
-        return run;
-      },
+      getConfig: async () => cloneConfig(await syncConfig()),
+      updateConfig: (input) => enqueueConfig(() => updateConfig(input?.config)),
     });
 
     toolRegistration = await ctx.tool.transform((editor) => {
@@ -454,10 +602,11 @@ export default Plugin.define({
         input: { type: "object", properties: {}, additionalProperties: false },
         execute: async (_input, toolContext) => {
           const sessionID = toolContext.sessionID;
-          if (!config.selfTool.enabled) {
+          const current = await syncConfig();
+          if (!current.selfTool.enabled) {
             return { content: "Context compaction is disabled." };
           }
-          if (config.selfTool.mode === "betweenSteps") {
+          if (current.selfTool.mode === "betweenSteps") {
             const admitted = await admitNativeCompaction(sessionID, stateFor(sessionID), "tool between-steps");
             if (admitted === undefined) return { content: "Context compaction could not be requested." };
             return { content: "Context compaction requested; it runs natively before your next step." };
@@ -482,9 +631,9 @@ export default Plugin.define({
     hookRegistrations.push(
       await ctx.session.hook("experimental.step", async (event) => {
         try {
-          await maybeEarlyCompact(event.sessionID, "step");
+          await maybeEarlyCompact(event.sessionID, "step", { first: event?.first === true });
         } catch (error) {
-          warn(`early compaction check between steps failed for ${event.sessionID}`, error);
+          warn(`early compaction check before step failed for ${event.sessionID}`, error);
         }
       }),
     );
@@ -504,9 +653,11 @@ export default Plugin.define({
       }
     })();
     void eventLoop;
+    liveInstances().add(applyRemoteConfig);
 
     return async () => {
       stopped = true;
+      liveInstances().delete(applyRemoteConfig);
       abort.abort();
       for (const state of states.values()) clearTimers(state);
       states.clear();

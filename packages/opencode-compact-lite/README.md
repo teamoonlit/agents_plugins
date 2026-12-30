@@ -67,7 +67,7 @@ opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/openco
 
 - 占用率估算：读取当前活动上下文消息，以最近一条 assistant 消息的原生 token 用量为锚点，加上其后消息的字符估算（约 4 字符 / token），再除以模型输入窗口。和 OpenCode 原生判断一样是估算值。
 - 会话中（`betweenSteps`）：通过 OpenCode 的 `experimental.step` hook 在每个模型步骤前检查；达到阈值后排队原生压缩，压缩在下一步模型调用前执行。
-- 会话前（`beforeTurn`）：在 `prompt` hook 中，用户消息被接收前检查；达到阈值先排队压缩，再处理这条消息。
+- 会话前（`beforeTurn`）：真实用户消息在 `prompt` hook 中、消息被接收前检查；synthetic/agent 注入消息在新执行的首个 `experimental.step`（`first === true`）中、消息交付模型前检查。达到阈值先排队压缩，再处理本轮输入。
 - 如果检查时模型正在流式输出，不会打断当前调用；压缩在下一个步骤边界或空闲边界生效。
 - 防循环：压缩完成后记录压缩后的 token 基线。下次触发需同时达到阈值和“基线 + 模型窗口的 5%”，避免原生保留尾部本身高于阈值时反复压缩。
 - **保留尾部**：由 OpenCode 原生压缩配置 `compaction.keep.tokens` 决定，插件不提供尾部比例设置，也不修改该配置。
@@ -89,6 +89,12 @@ opencode plugin add "github:teamoonlit/agents_plugins#main::path:packages/openco
 - 若延迟等待期间用户发来新消息（新的执行开始），直接取消该待办。
 - 待办只存在内存中，重启丢失。
 - 关闭 F3 或从“会话后”切到“会话中”会清除待办；关闭 F3 会从工具注册表移除工具；修改无关配置不会重新加载工具。
+
+### 全局配置同步
+
+- `ctx.storage` 是配置的唯一事实来源；hook、事件、定时器、工具执行和 RPC `getConfig` 前都会从 storage 同步配置，保存后的配置无需重启即可生效。
+- `updateConfig` 会把新配置广播给同一进程内的其他 plugin 实例（例如其他工作区/location），立即更新其 F1 状态、F2/F3 计时器以及 F3 工具注册；跨进程或重启场景由 storage 读取兜底。
+- 修改 F1 开关、阈值或模式会清除旧的压缩后基线，避免旧回差阻碍新阈值；延迟修改会重新安排正在计时的 F2/F3 计时器。
 
 ## 已知限制
 
@@ -114,7 +120,7 @@ node --test test/*.test.mjs
 测试覆盖：
 
 - `test/helpers.test.mjs`：配置默认值、校验、时间换算、阈值与 5% 回差、占用率估算、会话忙碌与活跃窗口。
-- `test/plugin.test.mjs`：使用内存 fake plugin context 验证 RPC 配置读写与持久化、工具注册/移除、F1 两种时机与防重复、F2 延迟/阈值/旧会话不扫描/活跃窗口/取消计时/不循环、F3 两种模式/合并/满足清除/新消息取消/清理释放。
+- `test/plugin.test.mjs`：使用内存 fake plugin context 验证 RPC 配置读写与持久化、工具注册/移除、F1 两种时机与防重复、F1 `beforeTurn` 对 synthetic/agent 首步的覆盖、F1 配置变更清除旧基线、跨实例配置广播与 storage 回读、F2 延迟/阈值/旧会话不扫描/活跃窗口/取消计时/不循环、F3 两种模式/合并/满足清除/新消息取消/清理释放。
 - `test/gui.test.mjs`：使用 fake GUI 宿主验证设置页、侧边栏面板与标题栏 **压缩** 入口注册；输入框直接读取宿主 `Editor` 并在修改后实时更新校验与按钮状态；非法输入标红且不提交；修改保持本地草稿直到保存；保存统一提交全部字段；服务端错误保留草稿；标题栏入口按是否有会话切换面板或设置页。
 
 实现文件：
@@ -135,7 +141,7 @@ packages/opencode-compact-lite/
 
 ## 验证记录
 
-- 自动化测试：30 个测试全部通过（`node --test test/*.test.mjs`；含 5 个 GUI 行为测试）。
+- 自动化测试：35 个测试全部通过（`node --test test/*.test.mjs`；含 5 个 GUI 行为测试）。
 - OpenCode 2.6.6 独立临时服务（`opencode serve --print-logs`，隔离 HOME/数据目录）实机验证：
   - 插件被识别并激活：`/api/plugin` 返回 `id: "compact-lite"`，`features: { server: true, rpc: true, gui: true }`，状态 `active`。
   - `POST /api/rpc/compact-lite/getConfig` 返回默认配置（三个开关均为 `false`）。
@@ -146,7 +152,12 @@ packages/opencode-compact-lite/
   - F3 开启后模型在真实对话中自主调用 `compact_context`；`afterTurn` 与 `betweenSteps` 两种模式均触发了 OpenCode 原生压缩。
   - `afterTurn`：会话执行成功结束后排队原生压缩，观察到 `session.compaction.started → delta → ended`，生成原生压缩摘要；压缩执行结束后未再循环触发。
   - `betweenSteps`：工具调用成功后立即将原生压缩加入队列，压缩在当前轮次下一步前执行（`session.compaction.started → ended`），随后模型继续完成回复。
-- 尚未完成的手工验证：在 Desktop 实际打开 **Settings → Compact Lite**、标题栏右上角 **压缩** 入口与侧边栏面板，检查入口显示、输入框可正常输入、布局与按钮交互；以及使用真实长会话触发 F1/F2 压缩（涉及真实模型调用）。
+- F1 真实模型触发验证（OpenCode 2.6.7 独立临时服务 + 真实模型，隔离 HOME/数据目录；测试时临时将 F1 阈值设为允许的最小值 `0.01`，其余开关关闭，未改动默认配置）：
+  - `betweenSteps`：第一轮回复后的上下文达到阈值；第二轮开始前插件排队并触发原生压缩，生成压缩摘要，随后模型基于摘要正常完成第二轮回复；第三轮继续对话未再次触发压缩。
+  - `beforeTurn`：第一轮不触发压缩；第二轮发送消息时在模型处理前触发原生压缩，摘要只包含第一轮内容；第三轮未再次触发压缩。
+  - `beforeTurn` synthetic 轮次：第一轮后发送 synthetic 消息（无真实用户 prompt），在 synthetic 消息交付模型前触发原生压缩，摘要不包含 synthetic 内容，模型随后正常回复 synthetic 请求。
+  - 跨 location 配置更新：在一个 location 通过 RPC 保存 F1 配置（另一 location 的插件实例此前已按关闭配置加载），在另一 location 的会话中发送 synthetic 消息后按新配置触发原生压缩。
+- 尚未完成的手工验证：在 Desktop 实际打开 **Settings → Compact Lite**、标题栏右上角 **压缩** 入口与侧边栏面板，检查入口显示、输入框可正常输入、布局与按钮交互；以及使用真实长会话触发 F2 压缩（涉及真实模型调用）。
 
 ## 许可
 

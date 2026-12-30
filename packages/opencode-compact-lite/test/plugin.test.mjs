@@ -142,6 +142,55 @@ test("F1 beforeTurn triggers from the prompt hook and not from the step hook", a
   }
 });
 
+test("F1 beforeTurn checks the first step of synthetic/agent turns", async () => {
+  const { fake, cleanup } = await setup({ messages: [assistantUsage(70_000)] });
+  try {
+    await fake.updateConfig(
+      fullConfig((config) => {
+        config.early = { enabled: true, thresholdRatio: 0.35, mode: "beforeTurn" };
+      }),
+    );
+    await fake.triggerHook("experimental.step", { sessionID: SESSION_ID, first: false });
+    assert.equal(fake.compactCalls.length, 0);
+    await fake.triggerHook("experimental.step", { sessionID: SESSION_ID, first: true });
+    assert.deepEqual(fake.compactCalls, [{ sessionID: SESSION_ID, delivery: "steer" }]);
+    await fake.triggerHook("experimental.step", { sessionID: SESSION_ID, first: true });
+    await fake.triggerHook("prompt", { sessionID: SESSION_ID, prompt: { text: "hello" } });
+    assert.equal(fake.compactCalls.length, 1);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("changing F1 threshold clears the old post-compaction baseline", async () => {
+  const { fake, cleanup } = await setup({ messages: [assistantUsage(70_000)] });
+  try {
+    await fake.updateConfig(
+      fullConfig((config) => {
+        config.early = { enabled: true, thresholdRatio: 0.35, mode: "betweenSteps" };
+      }),
+    );
+    await fake.triggerHook("experimental.step", { sessionID: SESSION_ID });
+    fake.emit("session.compaction.started", { sessionID: SESSION_ID });
+    await fake.flushEvents();
+    fake.messages.set(SESSION_ID, [assistantUsage(30_000)]);
+    fake.emit("session.compaction.ended", { sessionID: SESSION_ID });
+    await fake.flushEvents();
+    await delay(10);
+
+    await fake.updateConfig(
+      fullConfig((config) => {
+        config.early = { enabled: true, thresholdRatio: 0.1, mode: "betweenSteps" };
+      }),
+    );
+    fake.messages.set(SESSION_ID, [assistantUsage(25_000)]);
+    await fake.triggerHook("experimental.step", { sessionID: SESSION_ID });
+    assert.equal(fake.compactCalls.length, 2);
+  } finally {
+    await cleanup();
+  }
+});
+
 test("F1 can be cancelled from inbox.cancelled and does nothing when disabled", async () => {
   const { fake, cleanup } = await setup({ messages: [assistantUsage(70_000)] });
   try {
@@ -401,6 +450,97 @@ test("disabling F3 removes the tool and clears pending requests", async () => {
     assert.equal(fake.rpcReloads.length, 2);
   } finally {
     await cleanup();
+  }
+});
+
+test("config saved by one plugin instance propagates to instances in other locations", async () => {
+  const store = new Map();
+  const fakeA = createFakeContext({
+    store,
+    sessions: [["ses_a", makeSession("ses_a")]],
+    messages: [["ses_a", [assistantUsage(10_000)]]],
+  });
+  const fakeB = createFakeContext({
+    store,
+    sessions: [["ses_b", makeSession("ses_b")]],
+    messages: [["ses_b", [assistantUsage(70_000)]]],
+  });
+  const cleanupA = await plugin.setup(fakeA.ctx);
+  const cleanupB = await plugin.setup(fakeB.ctx);
+  try {
+    assert.equal(fakeB.getTool(TOOL_NAME), undefined);
+    const next = fullConfig((config) => {
+      config.early = { enabled: true, thresholdRatio: 0.35, mode: "beforeTurn" };
+      config.selfTool = { enabled: true, mode: "betweenSteps", delaySeconds: 0 };
+    });
+    await fakeA.updateConfig(next);
+
+    assert.ok(fakeA.getTool(TOOL_NAME));
+    assert.ok(fakeB.getTool(TOOL_NAME));
+    assert.deepEqual(await fakeB.callRpc("getConfig", {}), next);
+
+    await fakeB.triggerHook("experimental.step", { sessionID: "ses_b", first: true });
+    assert.deepEqual(fakeB.compactCalls, [{ sessionID: "ses_b", delivery: "steer" }]);
+  } finally {
+    await cleanupB();
+    await cleanupA();
+  }
+});
+
+test("plugin instances re-read stored config changed outside their own RPC", async () => {
+  const store = new Map();
+  const fake = createFakeContext({
+    store,
+    sessions: [[SESSION_ID, makeSession(SESSION_ID)]],
+    messages: [[SESSION_ID, [assistantUsage(70_000)]]],
+  });
+  const cleanup = await plugin.setup(fake.ctx);
+  try {
+    store.set(
+      "config",
+      fullConfig((config) => {
+        config.early = { enabled: true, thresholdRatio: 0.35, mode: "beforeTurn" };
+        config.selfTool = { enabled: true, mode: "betweenSteps", delaySeconds: 0 };
+      }),
+    );
+    assert.equal(fake.getTool(TOOL_NAME), undefined);
+
+    await fake.triggerHook("experimental.step", { sessionID: SESSION_ID, first: true });
+    assert.ok(fake.getTool(TOOL_NAME));
+    assert.equal(fake.compactCalls.length, 1);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("disabling F2 in one plugin instance cancels another instance's idle timer", async () => {
+  const store = new Map();
+  const idleConfig = fullConfig((config) => {
+    config.idle = { enabled: true, delayMinutes: 0.001, thresholdRatio: 0.1, recentActiveMinutes: 1440 };
+  });
+  const fakeB = createFakeContext({
+    store,
+    storage: { config: idleConfig },
+    sessions: [["ses_b", makeSession("ses_b")]],
+    messages: [["ses_b", [assistantUsage(90_000)]]],
+  });
+  const cleanupB = await plugin.setup(fakeB.ctx);
+  try {
+    fakeB.emit("session.step.ended", { sessionID: "ses_b" });
+    fakeB.emit("session.execution.succeeded", { sessionID: "ses_b" });
+    await fakeB.flushEvents();
+
+    const fakeA = createFakeContext({ store });
+    const cleanupA = await plugin.setup(fakeA.ctx);
+    try {
+      await fakeA.updateConfig(fullConfig());
+    } finally {
+      await cleanupA();
+    }
+    await delay(90);
+    assert.equal(fakeB.compactCalls.length, 0);
+  } finally {
+    await cleanupB();
   }
 });
 

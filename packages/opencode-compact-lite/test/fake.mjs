@@ -39,7 +39,7 @@ export function createFakeContext(options = {}) {
   const models = options.models ?? [
     { providerID: "p", id: "m", modelID: "m", limit: { context: 200_000, output: 32_000 } },
   ]
-  const store = new Map(Object.entries(options.storage ?? {}))
+  const store = options.store instanceof Map ? options.store : new Map(Object.entries(options.storage ?? {}))
 
   const compactCalls = []
   const rpcEvents = []
