@@ -31,7 +31,7 @@ export const groupToolSpecs = [
   },
   {
     name: 'chat_group_send',
-    description: "Send a plain-text message to a temporary group. mentions must name the member ids to wake; pass [] for a message that wakes no agent. Unknown member ids and @all are rejected. Messages without mentions are still stored and readable with chat_group_history. If the group is already closed, the result code is group_closed with a reason: do not retry or send the same message again.",
+    description: "Send a plain-text message to a temporary group. mentions must name the member ids to wake; pass [] for a message that wakes no agent. Unknown member ids and @all are rejected. Messages without mentions are still stored and readable with chat_group_history. If the group is already closed, the result code is group_closed with a reason: do not retry or send the same message again. After completing a command or task received through a chat group, reply to the publisher with this tool: include the publisher's member id in mentions when the publisher is an agent, or pass [] when the publisher is the human.",
     parameters: {
       type: 'object',
       properties: {
