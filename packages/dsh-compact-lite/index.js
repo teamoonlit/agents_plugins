@@ -2,10 +2,11 @@
  * dsh-compact-lite — Host-only compaction scheduling for DeepSeek Harness.
  *
  * F1 compacts before a model request once context pressure reaches
- * thresholdRatio; F2 compacts after idleDelayMinutes of idleness once the
- * independent idleThresholdRatio is reached; F3 runs a pending compact_context
- * request once the calling turn ends and the session becomes idle. Every
- * compaction goes through the agent's native compaction engine.
+ * thresholdRatio, before every step or only before a new turn's first step;
+ * F2 compacts after idleDelayMinutes of idleness once the independent
+ * idleThresholdRatio is reached; F3 runs a pending compact_context request
+ * once the calling turn ends and the session becomes idle. Every compaction
+ * goes through the agent's native compaction engine.
  */
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -28,6 +29,8 @@ export const inject = ['agentPresets', 'llm', 'tokenMeter', 'tools']
 export const Config = z.object({
   preStepEnabled: z.boolean().default(DEFAULT_CONFIG.preStepEnabled).volatile()
     .description('F1 switch: check context pressure before each model request and compact early when thresholdRatio is reached. Default true.'),
+  triggerMode: z.union([z.const('step'), z.const('turn')]).default(DEFAULT_CONFIG.triggerMode).volatile()
+    .description('F1 trigger timing: step checks before every model request (default); turn checks only before the first model request of each new turn.'),
   thresholdRatio: z.number().min(0).max(0.99).default(DEFAULT_CONFIG.thresholdRatio).volatile()
     .description('F1 pre-step trigger: compact before the next model request once measured context reaches this fraction of the model context window (0 < x <= 0.99). Default 0.7.'),
   retainRatio: z.number().min(0).max(0.99).default(DEFAULT_CONFIG.retainRatio).volatile()
@@ -37,7 +40,7 @@ export const Config = z.object({
   idleThresholdRatio: z.number().min(0).max(0.99).default(DEFAULT_CONFIG.idleThresholdRatio).volatile()
     .description('F2 idle trigger: compact after the idle delay once measured context reaches this independent fraction of the model context window (0 < x <= 0.99). Default 0.7.'),
   idleDelayMinutes: z.number().min(0).default(DEFAULT_CONFIG.idleDelayMinutes).volatile()
-    .description('F2: minutes a session must stay idle before the idle-threshold compaction is considered. Fractional minutes are allowed. Default 1.'),
+    .description('F2: minutes a session must stay idle before the idle-threshold compaction is considered. Fractional minutes are allowed. Default 90.'),
   idleMaxAgeMinutes: z.number().min(0).default(DEFAULT_CONFIG.idleMaxAgeMinutes).volatile()
     .description('F2 age limit: skip idle compaction when the latest session activity is older than this many minutes. 0 disables the limit. Fractional minutes are allowed. Default 1440 (24 hours).'),
   compactTool: z.boolean().default(DEFAULT_CONFIG.compactTool).volatile()
@@ -196,10 +199,11 @@ export function apply(ctx, rawConfig) {
     info(`${reason} compaction replaced ${result.shadowedSeqs.length} surface node(s) (~${result.shadowedTokenCount} tokens) in session ${agent.id}`)
   }
 
-  async function maybeCompactBeforeStep(state, signal, modelSelection) {
+  async function maybeCompactBeforeStep(state, signal, modelSelection, step) {
     const { agent } = state
     const current = currentConfig()
     if (!current.preStepEnabled) return
+    if (current.triggerMode === 'turn' && step !== 1) return
     if (signal.aborted || state.cancel.signal.aborted || state.busy) return
     const engine = engineFor(agent)
     if (engine === undefined) return
@@ -242,11 +246,11 @@ export function apply(ctx, rawConfig) {
   }
 
   async function onPreStep(payload, next) {
-    const { agent, signal, modelSelection } = payload
+    const { agent, signal, modelSelection, step } = payload
     if (!signal.aborted) {
       try {
         const state = stateFor(agent)
-        if (!state.busy) await maybeCompactBeforeStep(state, signal, modelSelection)
+        if (!state.busy) await maybeCompactBeforeStep(state, signal, modelSelection, step)
       } catch (error) {
         if (!signal.aborted) warn(`pre-step compaction check failed for session ${agent.id}: ${errorMessage(error)}`)
       }

@@ -7,11 +7,12 @@
 
 export const DEFAULT_CONFIG = Object.freeze({
   preStepEnabled: true,
+  triggerMode: 'step',
   thresholdRatio: 0.7,
   retainRatio: 0.16,
   idleEnabled: true,
   idleThresholdRatio: 0.7,
-  idleDelayMinutes: 1,
+  idleDelayMinutes: 90,
   idleMaxAgeMinutes: 1440,
   compactTool: true,
   pendingDelayMs: 0,
@@ -38,6 +39,9 @@ export function normalizeConfig(input) {
   }
   if (typeof config.preStepEnabled !== 'boolean') {
     throw new Error('dsh-compact-lite: preStepEnabled must be a boolean')
+  }
+  if (config.triggerMode !== 'step' && config.triggerMode !== 'turn') {
+    throw new Error("dsh-compact-lite: triggerMode must be 'step' or 'turn'")
   }
   if (!Number.isFinite(config.thresholdRatio) || config.thresholdRatio <= 0 || config.thresholdRatio > RATIO_MAX) {
     throw new Error('dsh-compact-lite: thresholdRatio must satisfy 0 < x <= 0.99')

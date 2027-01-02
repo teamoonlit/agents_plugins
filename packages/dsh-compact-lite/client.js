@@ -11,11 +11,12 @@ window.__ModuleLoader__.load({
 
     const DEFAULTS = {
       preStepEnabled: true,
+      triggerMode: 'step',
       thresholdRatio: 0.7,
       retainRatio: 0.16,
       idleEnabled: true,
       idleThresholdRatio: 0.7,
-      idleDelayMinutes: 1,
+      idleDelayMinutes: 90,
       idleMaxAgeMinutes: 1440,
       compactTool: true,
       pendingDelayMs: 0,
@@ -23,6 +24,10 @@ window.__ModuleLoader__.load({
 
     const FIELDS = [
       { key: 'preStepEnabled', type: 'switch' },
+      { key: 'triggerMode', type: 'choice', options: [
+        { value: 'step', labelKey: 'triggerModeStep' },
+        { value: 'turn', labelKey: 'triggerModeTurn' },
+      ] },
       { key: 'thresholdRatio', type: 'number', kind: 'ratio' },
       { key: 'retainRatio', type: 'number', kind: 'ratio' },
       { key: 'idleEnabled', type: 'switch' },
@@ -34,7 +39,7 @@ window.__ModuleLoader__.load({
     ]
     const FIELDS_BY_KEY = Object.fromEntries(FIELDS.map(field => [field.key, field]))
     const SECTIONS = [
-      { id: 'f1', title: 'f1Title', hint: 'f1Hint', keys: ['preStepEnabled', 'thresholdRatio', 'retainRatio'] },
+      { id: 'f1', title: 'f1Title', hint: 'f1Hint', keys: ['preStepEnabled', 'triggerMode', 'thresholdRatio', 'retainRatio'] },
       { id: 'f2', title: 'f2Title', hint: 'f2Hint', keys: ['idleEnabled', 'idleThresholdRatio', 'idleDelayMinutes', 'idleMaxAgeMinutes'] },
       { id: 'f3', title: 'f3Title', hint: 'f3Hint', keys: ['compactTool', 'pendingDelayMs'] },
     ]
@@ -52,15 +57,20 @@ window.__ModuleLoader__.load({
       invalidRatio: 'Enter a number greater than 0 and at most 0.99.',
       invalidMinutes: 'Enter a non-negative number.',
       invalidInteger: 'Enter a non-negative whole number.',
+      invalidChoice: 'Choose one of the available options.',
       invalidRetain: 'The retained tail ratio must be smaller than the F1 trigger ratio.',
       f1Title: 'F1 · Early compaction',
-      f1Hint: 'Compacts before the next model request once the F1 trigger ratio is reached. The native trigger remains in place as a fallback.',
+      f1Hint: 'Compacts before the next model request once the F1 trigger ratio is reached at the selected trigger timing. The native trigger remains in place as a fallback.',
       f2Title: 'F2 · Idle compaction',
       f2Hint: 'Runs only after the idle delay when the session still meets the independent F2 ratio and is not older than the maximum idle age.',
       f3Title: 'F3 · Model-requested compaction',
       f3Hint: 'Registers compact_context. Its description is injected through the tool definition on every model request and stays registered while this switch is on; only turning it off or disabling the plugin removes it.',
       preStepEnabledLabel: 'Enable F1 early compaction',
       preStepEnabledHint: 'Off turns off only F1. F2 and F3 keep working independently.',
+      triggerModeLabel: 'F1 trigger timing',
+      triggerModeHint: 'Step timing checks before every model request, including later steps in a turn. Turn timing checks only before the first model request of each new turn. Default: step-to-step. The native trigger remains as a fallback.',
+      triggerModeStep: 'Before every step',
+      triggerModeTurn: 'Only before a new turn’s first step',
       thresholdRatioLabel: 'F1 trigger ratio',
       thresholdRatioHint: 'Measured context reaches contextWindow × this value. Default 0.7.',
       retainRatioLabel: 'F1 retained tail ratio',
@@ -70,7 +80,7 @@ window.__ModuleLoader__.load({
       idleThresholdRatioLabel: 'F2 trigger ratio',
       idleThresholdRatioHint: 'Measured context reaches contextWindow × this value. Independent from F1. Default 0.7.',
       idleDelayMinutesLabel: 'F2 idle delay (minutes)',
-      idleDelayMinutesHint: 'How long the session must stay idle before F2 checks it. Fractional minutes are allowed. Default 1.',
+      idleDelayMinutesHint: 'How long the session must stay idle before F2 checks it. Fractional minutes are allowed. Default 90.',
       idleMaxAgeMinutesLabel: 'F2 maximum idle age (minutes)',
       idleMaxAgeMinutesHint: 'Sessions whose latest activity is older than this are skipped by F2. Set 0 to remove the limit. Fractional minutes are allowed. Default 1440 (24 hours).',
       compactToolLabel: 'Enable F3 compact_context tool',
@@ -92,15 +102,20 @@ window.__ModuleLoader__.load({
       invalidRatio: '请输入大于 0 且不超过 0.99 的数字。',
       invalidMinutes: '请输入非负数。',
       invalidInteger: '请输入非负整数。',
+      invalidChoice: '请选择可用的选项。',
       invalidRetain: 'F1 保留尾部比例必须小于 F1 触发比例。',
       f1Title: 'F1 · 提前压缩',
-      f1Hint: '达到 F1 触发比例后，在下一次模型请求前压缩旧历史；原生触发仍作为兜底。',
+      f1Hint: '达到 F1 触发比例后，在所选的触发时机对应的模型请求前压缩旧历史；原生触发仍作为兜底。',
       f2Title: 'F2 · 空闲压缩',
       f2Hint: '空闲达到延迟后检查；会话仍需达到独立的 F2 触发比例，且最近活动时间不能早于最大闲置时长。',
       f3Title: 'F3 · 模型主动申请压缩',
       f3Hint: '注册 compact_context。其说明通过工具定义在每次模型请求时注入；只要此开关打开且插件未禁用，它就始终存在。只有关闭 F3 或禁用插件才会移除。',
       preStepEnabledLabel: '启用 F1 提前压缩',
       preStepEnabledHint: '关闭只影响 F1，F2 与 F3 仍独立工作。',
+      triggerModeLabel: 'F1 触发时机',
+      triggerModeHint: 'step 间：每个模型请求前都检查，包括轮内工具调用后的后续 step。轮次间：只在新轮次首个 step 的模型请求前检查。默认 step 间。原生触发仍作为兜底。',
+      triggerModeStep: '每个 step 前',
+      triggerModeTurn: '仅新轮次首个 step 前',
       thresholdRatioLabel: 'F1 触发比例',
       thresholdRatioHint: '当前上下文达到 contextWindow × 此值。默认 0.7。',
       retainRatioLabel: 'F1 保留尾部比例',
@@ -110,7 +125,7 @@ window.__ModuleLoader__.load({
       idleThresholdRatioLabel: 'F2 触发比例',
       idleThresholdRatioHint: '当前上下文达到 contextWindow × 此值，独立于 F1。默认 0.7。',
       idleDelayMinutesLabel: 'F2 空闲等待（分钟）',
-      idleDelayMinutesHint: '会话保持空闲多久后开始 F2 检查；可填小数。默认 1。',
+      idleDelayMinutesHint: '会话保持空闲多久后开始 F2 检查；可填小数。默认 90。',
       idleMaxAgeMinutesLabel: 'F2 最大闲置时长（分钟）',
       idleMaxAgeMinutesHint: '最近活动早于该时长的会话会被 F2 跳过；设为 0 表示不限制；可填小数。默认 1440（24 小时）。',
       compactToolLabel: '启用 F3 compact_context 工具',
@@ -134,6 +149,7 @@ window.__ModuleLoader__.load({
       '.cl-input { box-sizing: border-box; width: 100%; height: 34px; padding: 0 12px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-3); font: inherit; font-size: 13px; line-height: 1.5; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }',
       '.cl-input:focus-visible { outline: none; border-color: var(--dsw-alias-state-business-primary); }',
       '.cl-input:disabled { color: var(--dsw-alias-label-tertiary); cursor: default; }',
+      '.cl-select { cursor: pointer; }',
       '.cl-input-invalid { border-color: var(--dsw-alias-state-error-primary); }',
       '.cl-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); }',
       '.cl-invalid { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-state-error-primary); }',
@@ -159,6 +175,7 @@ window.__ModuleLoader__.load({
       for (const field of FIELDS) {
         const raw = value[field.key]
         if (field.type === 'switch') draft[field.key] = typeof raw === 'boolean' ? raw : DEFAULTS[field.key]
+        else if (field.type === 'choice') draft[field.key] = field.options.some(option => option.value === raw) ? raw : DEFAULTS[field.key]
         else draft[field.key] = String(typeof raw === 'number' ? raw : DEFAULTS[field.key])
       }
       return draft
@@ -166,6 +183,7 @@ window.__ModuleLoader__.load({
 
     function canonical(field, value) {
       if (field.type === 'switch') return value === true ? 'true' : 'false'
+      if (field.type === 'choice') return String(value)
       const text = String(value).trim()
       if (text === '') return ''
       const number = Number(text)
@@ -182,6 +200,14 @@ window.__ModuleLoader__.load({
       for (const field of FIELDS) {
         if (field.type === 'switch') {
           values[field.key] = draft[field.key] === true
+          continue
+        }
+        if (field.type === 'choice') {
+          if (!field.options.some(option => option.value === draft[field.key])) {
+            errors[field.key] = t('invalidChoice')
+            continue
+          }
+          values[field.key] = draft[field.key]
           continue
         }
         const text = String(draft[field.key]).trim()
@@ -312,6 +338,21 @@ window.__ModuleLoader__.load({
                   h(Switch, { label: t(`${key}Label`), checked: draft[key] === true, disabled, describedBy: messageId, onChange: value => edit(key, value) })
                 ),
                 h('p', { className: 'cl-hint', id: messageId }, t(`${key}Hint`))
+              )
+            }
+            if (field.type === 'choice') {
+              return h('div', { className: 'cl-field', key },
+                h('label', { className: 'cl-label', htmlFor: id }, t(`${key}Label`)),
+                h('select', {
+                  id,
+                  className: error === undefined ? 'cl-input cl-select' : 'cl-input cl-select cl-input-invalid',
+                  value: draft[key],
+                  disabled,
+                  'aria-invalid': error === undefined ? undefined : true,
+                  'aria-describedby': messageId,
+                  onChange: event => edit(key, event.target.value),
+                }, field.options.map(option => h('option', { key: option.value, value: option.value }, t(option.labelKey)))),
+                h('p', { id: messageId, className: error === undefined ? 'cl-hint' : 'cl-invalid' }, error === undefined ? t(`${key}Hint`) : error)
               )
             }
             return h('div', { className: 'cl-field', key },

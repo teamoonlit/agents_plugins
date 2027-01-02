@@ -1,6 +1,6 @@
 {
   "name": "dsh-compact-lite",
-  "version": "0.2.2",
+  "version": "0.2.5",
   "description": "Earlier, idle, and model-requested context compaction for DeepSeek Harness sessions.",
   "license": "MIT",
   "repository": {
@@ -32,11 +32,11 @@
     "REQUIREMENTS.md"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.3.0-rc.4 || ^0.4.0-rc.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-compaction": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-tools": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-compaction": "^0.3.0-rc.4 || ^0.4.0-rc.2",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.4 || ^0.4.0-rc.2",
     "@deepseek-ai/schemastery": "^3.20.1"
   },
   "dsh": {

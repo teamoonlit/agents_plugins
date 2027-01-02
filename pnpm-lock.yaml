@@ -190,10 +190,10 @@ importers:
   packages/dsh-compact-lite:
     dependencies:
       '@deepseek-ai/dsh-compaction':
-        specifier: ^0.3.0-rc.4
+        specifier: ^0.3.0-rc.4 || ^0.4.0-rc.2
         version: 0.3.0-rc.4(06f8cc40f3581d8f47e3bb97a35095b0)
       '@deepseek-ai/dsh-tools':
-        specifier: ^0.3.0-rc.4
+        specifier: ^0.3.0-rc.4 || ^0.4.0-rc.2
         version: 0.3.0-rc.4(30435e8f17312d922a7ffa115a5f80a7)
       '@deepseek-ai/schemastery':
         specifier: ^3.20.1

@@ -6,7 +6,7 @@
 
 为 DSH Web profile 的长自动化会话补三个低侵入能力：
 
-1. **自动提前压缩**：可配置触发比例，达到后在下一次模型请求前压缩旧历史。
+1. **自动提前压缩**：可配置触发比例与触发时机（每个 step 前，或仅新轮次首个 step 前），达到后在下一次模型请求前压缩旧历史。
 2. **空闲自动压缩**：会话空闲且超过阈值时自动压缩，不必等用户再发消息。
 3. **模型主动申请压缩**：会话可调用工具提出压缩请求，等 Agent 空闲后再执行。
 
@@ -14,7 +14,7 @@
 
 ## 范围
 
-- 运行版本：当前 DSH `0.3.0-rc.4`，Web profile，目标模型为现有的大窗口模型。
+- 运行版本：DSH `^0.3.0-rc.4` 与 `^0.4.0-rc.2`，Web profile，目标模型为现有的大窗口模型。
 - 形式：Host + Web client bundle，工作名 `dsh-compact-lite`；Host 负责压缩调度，client 只向 Plugins 的插件页提供直接显示的设置表单。
 - 作用于所有能取到原生压缩引擎的会话；第一版不做按 preset/session 的白名单。
 - 配置放在插件自己的 Config 中，改动不涉及 Agent preset 声明。
@@ -24,6 +24,7 @@
 ### F1 自动提前触发
 
 - 配置项 `thresholdRatio`，按当前模型的 `contextWindow × thresholdRatio` 计算触发线，用 `tokenMeter` 的当前用量判断是否达到。
+- 配置项 `triggerMode`：`step`（默认）在每个 `agent/pre-step` 检查；`turn` 只在 `step === 1` 的新轮次首个 step 检查，跳过同一轮次内工具调用后的后续 step。
 - 在 `agent/pre-step` 检查；达到阈值且当前低于原生压缩阈值时，在下一次模型请求前压缩一段安全的旧历史。
 - 压缩区间必须：
   - 排除初始 system 节点；
@@ -35,7 +36,7 @@
 
 ### F2 空闲自动压缩
 
-- 配置项 `idleThresholdRatio`（与 F1 的 `thresholdRatio` 独立）和 `idleDelayMinutes`（分钟，可填小数）。Agent 变为 idle 后开始计时；期间重新运行或销毁则取消计时。
+- 配置项 `idleThresholdRatio`（与 F1 的 `thresholdRatio` 独立）和 `idleDelayMinutes`（分钟，可填小数，默认 90）。Agent 变为 idle 后开始计时；期间重新运行或销毁则取消计时。
 - 经过延迟后仍空闲，且用量达到 `idleThresholdRatio` 对应阈值，就调用原生空闲压缩。
 - 配置项 `idleMaxAgeMinutes`：按会话最新事件时间判断闲置时长，超过该时长的旧会话不压缩；`0` 表示不限制。默认 1440 分钟（24 小时）。
 - 低于阈值时不因空闲而自动压缩。
@@ -57,11 +58,12 @@
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
 | `preStepEnabled` | `true` | F1 独立开关 |
+| `triggerMode` | `step` | F1 触发时机：`step` 每个 step 前检查；`turn` 仅新轮次首个 step 前检查 |
 | `thresholdRatio` | `0.7` | F1 提前触发比例，`0 < x <= 0.99`；过高时会被原生更早触发取代 |
 | `retainRatio` | `0.16` | F1 保留尾部比例，`0 < x < thresholdRatio` |
 | `idleEnabled` | `true` | F2 独立开关 |
 | `idleThresholdRatio` | `0.7` | F2 空闲触发比例，与 F1 独立，`0 < x <= 0.99` |
-| `idleDelayMinutes` | `1` | F2 空闲稳定延迟，非负数，单位为分钟（可填小数） |
+| `idleDelayMinutes` | `90` | F2 空闲稳定延迟，非负数，单位为分钟（可填小数） |
 | `idleMaxAgeMinutes` | `1440` | F2 最大闲置时长，非负数，单位为分钟（可填小数）；超出则跳过，`0` 表示不限制 |
 | `compactTool` | `true` | F3 独立开关：注册或移除 `compact_context` 工具 |
 | `pendingDelayMs` | `0` | F3 轮次结束进入 idle 后的延迟，非负整数毫秒；0 表示立即开始 |
@@ -83,6 +85,7 @@
 - Web 下 Host 的 `compaction-basic` 已禁用，压缩引擎在每个 Agent preset 内隔离。用 `ctx.agentPresets.serviceFor(agent, 'compaction')` 取当前会话的引擎；不要直接 `ctx.compaction`。
 - token 计量在 Host：`ctx.tokenMeter.measure(session, header)`。模型窗口/能力通过 `ctx.llm.resolveModelInfo(provider, model)` 获取。
 - F1 必须用 `engine.compactRegion(start, end, agent, signal)`（回合中不能用 `compactNow`，它要求 idle）。F2/F3 用 `engine.compactNow(agent, signal)`。
+- `agent/pre-step` 的 payload 带 `turn` 与 `step`；`step` 在每个新轮次从 1 开始，`triggerMode: 'turn'` 仅当 `step === 1` 时执行 F1 检查。不要用 turn 变化或 idle 状态代替。
 - F1 的区间选择要检查配对边界；可直接复用 `@deepseek-ai/dsh-compaction` 导出的 `toolPairingBalancedBefore/After`。不要自己重写摘要或压缩事务。
 - 工具用 `ctx.tools.register()` 注册，从 `exec.agent`、`exec.signal` 取目标和取消信号。所有监听器、定时器、工具都用 Cordis effect 管理，卸载时清理。
 - Config 字段使用 `.volatile()` 并从 getter 读取，才能进入 DSH 的插件设置表单并热更新；F1/F2 在触发路径读取开关，F3 根据开关动态注册/移除工具，并在关闭时取消 pending。
@@ -97,12 +100,12 @@
 
 在可丢弃的测试会话或测试 profile 中验证，不要改动用户现有的长自动化会话：
 
-1. 阈值低于原生且达到后，下一次模型请求前出现原生压缩记录，历史确实被摘要替换，工具调用配对完整，对话继续正常。
+1. 阈值低于原生且达到后，下一次模型请求前出现原生压缩记录，历史确实被摘要替换，工具调用配对完整，对话继续正常；`triggerMode: 'step'` 在轮内后续 step 前也检查，`triggerMode: 'turn'` 仅在每个新轮次首个 step 前检查。
 2. 未达阈值不压缩；原生自动压缩、`/compact` 仍正常。
 3. 空闲达到 `idleDelayMinutes` 且超 `idleThresholdRatio` 时，不发送新消息也会自动压缩；未超阈值不会；F1 阈值变化不影响 F2。新消息到来后定时器不误触发。
 4. 模型调用 `compact_context` 后工具返回“已安排”；调用轮次结束进入 idle 后按 `pendingDelayMs` 执行一次压缩（不等待 `idleDelayMinutes`）；若期间已发生原生压缩则不重复。
 5. 禁用/卸载插件后原生压缩不受影响；安装没有改动任何 preset 声明。
-6. 插件页直接显示全部设置项（含 F1/F2/F3 开关和 `idleMaxAgeMinutes`），无需先点开插件行；保存后热更新且不重启；F3 工具在无关配置变化时保持注册，关闭 F3 或禁用插件后才移除。
+6. 插件页直接显示全部设置项（含 F1/F2/F3 开关、F1 触发时机和 `idleMaxAgeMinutes`），无需先点开插件行；保存后热更新且不重启；F3 工具在无关配置变化时保持注册，关闭 F3 或禁用插件后才移除。
 7. `dsh-doc` 规定的基本插件检查通过，仓库中包含可安装的 bundle 和简短 README（配置、限制、验证记录）。
 
 ## 交付

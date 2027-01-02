@@ -15,12 +15,16 @@ const pairing = { toolPairingBalancedBefore, toolPairingBalancedAfter }
 
 test('normalizeConfig merges defaults and rejects invalid values', () => {
   assert.deepEqual(normalizeConfig({}), DEFAULT_CONFIG)
+  assert.equal(DEFAULT_CONFIG.idleDelayMinutes, 90)
   assert.deepEqual(normalizeConfig({ preStepEnabled: { get: () => false }, idleEnabled: { get: () => false } }), {
     ...DEFAULT_CONFIG,
     preStepEnabled: false,
     idleEnabled: false,
   })
   assert.throws(() => normalizeConfig({ preStepEnabled: 'yes' }), /preStepEnabled/)
+  assert.throws(() => normalizeConfig({ triggerMode: 'always' }), /triggerMode/)
+  assert.equal(normalizeConfig({ triggerMode: 'turn' }).triggerMode, 'turn')
+  assert.equal(normalizeConfig({ triggerMode: { get: () => 'turn' } }).triggerMode, 'turn')
   assert.throws(() => normalizeConfig({ thresholdRatio: 0 }), /thresholdRatio/)
   assert.throws(() => normalizeConfig({ thresholdRatio: 1 }), /thresholdRatio/)
   assert.throws(() => normalizeConfig({ retainRatio: 0.7 }), /retainRatio/)

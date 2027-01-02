@@ -6,11 +6,12 @@
       name: dsh-compact-lite
       config:
         preStepEnabled: true
+        triggerMode: step
         thresholdRatio: 0.7
         retainRatio: 0.16
         idleEnabled: true
         idleThresholdRatio: 0.7
-        idleDelayMinutes: 1
+        idleDelayMinutes: 90
         idleMaxAgeMinutes: 1440
         compactTool: true
         pendingDelayMs: 0

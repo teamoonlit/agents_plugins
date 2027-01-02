@@ -13,11 +13,12 @@ function ageEvents(agent, milliseconds) {
   for (const event of agent.session._events.values()) event.time = time
 }
 
-async function triggerPreStep(harness) {
+async function triggerPreStep(harness, position = {}) {
   return harness.ctx.runPreStep({
     agent: harness.agent,
     signal: runningSignal(),
     modelSelection: { provider: 'test-provider', model: 'test-model' },
+    ...position,
   })
 }
 
@@ -34,6 +35,7 @@ test('Config exposes documented defaults and required host services', () => {
   assert.deepEqual([...inject].sort(), ['agentPresets', 'llm', 'tokenMeter', 'tools'])
   assert.throws(() => Config({ thresholdRatio: 1 }))
   assert.throws(() => Config({ idleMaxAgeMinutes: -1 }))
+  assert.throws(() => Config({ triggerMode: 'always' }))
 })
 
 test('F1 compacts before a step at thresholdRatio and returns next', async (t) => {
@@ -54,6 +56,63 @@ test('F1 compacts before a step at thresholdRatio and returns next', async (t) =
   assert.equal(harness.engine.regionCalls[0].end, 2)
   assert.equal(harness.engine.nowCalls.length, 0)
   assert.ok(harness.ctx.logs.some(entry => entry.level === 'info' && entry.message.includes('pre-step compaction replaced')))
+})
+
+test('F1 turn mode compacts only before a new turn first step', async (t) => {
+  const harness = setupPlugin({
+    triggerMode: 'turn',
+    thresholdRatio: 0.5,
+    retainRatio: 0.2,
+    idleThresholdRatio: 0.9,
+    idleDelayMinutes: 1,
+    pendingDelayMs: 0,
+    compactTool: false,
+  })
+  t.after(() => harness.ctx.dispose())
+  harness.setMeasurement(seedSimpleConversation(harness.agent))
+
+  assert.equal(await triggerPreStep(harness, { turn: 1, step: 2 }), 'next')
+  assert.equal(harness.engine.regionCalls.length, 0)
+  assert.equal(await triggerPreStep(harness, { turn: 2, step: 1 }), 'next')
+  assert.equal(harness.engine.regionCalls.length, 1)
+  assert.equal(harness.engine.nowCalls.length, 0)
+})
+
+test('F1 step mode still compacts before later steps in a turn', async (t) => {
+  const harness = setupPlugin({
+    thresholdRatio: 0.5,
+    retainRatio: 0.2,
+    idleThresholdRatio: 0.9,
+    idleDelayMinutes: 1,
+    pendingDelayMs: 0,
+    compactTool: false,
+  })
+  t.after(() => harness.ctx.dispose())
+  harness.setMeasurement(seedSimpleConversation(harness.agent))
+
+  assert.equal(await triggerPreStep(harness, { turn: 1, step: 3 }), 'next')
+  assert.equal(harness.engine.regionCalls.length, 1)
+})
+
+test('live F1 triggerMode changes apply without reloading the plugin', async (t) => {
+  const harness = setupPlugin({
+    triggerMode: 'step',
+    thresholdRatio: 0.5,
+    retainRatio: 0.2,
+    idleThresholdRatio: 0.9,
+    idleDelayMinutes: 1,
+    pendingDelayMs: 0,
+    compactTool: false,
+  }, { volatile: true })
+  t.after(() => harness.ctx.dispose())
+  harness.setMeasurement(seedSimpleConversation(harness.agent))
+
+  harness.setConfig({ triggerMode: 'turn' })
+  await triggerPreStep(harness, { turn: 1, step: 2 })
+  assert.equal(harness.engine.regionCalls.length, 0)
+  harness.setConfig({ triggerMode: 'step' })
+  await triggerPreStep(harness, { turn: 1, step: 2 })
+  assert.equal(harness.engine.regionCalls.length, 1)
 })
 
 test('F1 ignores the idle threshold and does not compact below thresholdRatio', async (t) => {

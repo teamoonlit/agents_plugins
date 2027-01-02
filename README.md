@@ -16,7 +16,7 @@
 
 ### dsh-compact-lite
 
-需要 DSH `^0.3.0-rc.4`。克隆仓库后，在 DSH 的 **Plugins** 页面选择 **Add plugin**，安装 `packages/dsh-compact-lite` 目录。安装并启用后，在插件页直接修改设置，保存后立即生效。
+支持 DSH `^0.3.0-rc.4` 与 `^0.4.0-rc.2`。F1 可选择在每个 step 前（默认 step 间压缩）或仅新轮次首个 step 前（轮次间压缩）触发。克隆仓库后，在 DSH 的 **Plugins** 页面选择 **Add plugin**，安装 `packages/dsh-compact-lite` 目录。安装并启用后，在插件页直接修改设置，保存后立即生效。
 
 每次压缩会额外发起一次摘要请求；原生自动压缩与 `/compact` 保持可用。完整设置、行为与限制见 [`REQUIREMENTS.md`](packages/dsh-compact-lite/REQUIREMENTS.md)。
 
